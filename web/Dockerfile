@@ -1,5 +1,5 @@
 # Build context: the repository root.
-FROM node:26.13.0-alpine3.24@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 AS web
+FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS web
 WORKDIR /usr/local/src/cinelist/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
