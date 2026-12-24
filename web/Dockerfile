@@ -4,11 +4,14 @@ WORKDIR /usr/local/src/cinelist/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-RUN npm run build
+RUN npm run build \
+ && addgroup -S -g 65532 cinelist \
+ && adduser -S -D -H -u 65532 -G cinelist -h /nonexistent -s /sbin/nologin cinelist
 
 FROM joseluisq/static-web-server:2.44.1@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a AS server
 
 FROM scratch
+COPY --from=web /etc/passwd /etc/group /etc/
 COPY --from=server /static-web-server /usr/local/bin/static-web-server
 COPY --from=web /usr/local/src/cinelist/web/dist /usr/share/cinelist/public
 COPY web/sws.toml /etc/cinelist/sws.toml

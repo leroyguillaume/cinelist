@@ -1,4 +1,6 @@
 {{- if .Values.httpRoute.enabled }}
+{{- $api := include "cinelist.values" (dict "ctx" $ "component" "api") | fromYaml }}
+{{- $web := include "cinelist.values" (dict "ctx" $ "component" "web") | fromYaml }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -25,12 +27,12 @@ spec:
             value: /api
       backendRefs:
         - name: {{ include "cinelist.componentName" (dict "ctx" $ "component" "api") }}
-          port: {{ .Values.api.service.port }}
+          port: {{ $api.service.port }}
     - matches:
         - path:
             type: PathPrefix
             value: /
       backendRefs:
         - name: {{ include "cinelist.componentName" (dict "ctx" $ "component" "web") }}
-          port: {{ .Values.web.service.port }}
+          port: {{ $web.service.port }}
 {{- end }}

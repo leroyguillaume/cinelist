@@ -1,5 +1,5 @@
-# Registries KSV-0125 accepts on top of its built-in list. The images are
-# published to GHCR, which that list does not contain. The `ksv0125` key is the
+# The only registry KSV-0125 accepts: this list replaces the built-in one, which
+# lacks GHCR, where the images are published. The `ksv0125` key is the
 # data namespace the check reads (`data.ksv0125.trusted_registries`); renaming
 # it silently restores the default list.
 #

@@ -5,7 +5,8 @@ misconfigurations:
     statement: >-
       The images are `FROM scratch` with no shell and no HTTP client for a
       `HEALTHCHECK` to run. Kubernetes ignores that instruction anyway; the
-      chart's liveness and readiness probes check both servers.
+      chart's liveness and readiness probes check both servers. Drop this entry
+      once both servers ship a command that checks their own health.
   - id: KSV-0011
     statement: >-
       No `resources.limits.cpu`, chart-wide and deliberate. CPU is compressible,
