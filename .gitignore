@@ -1,2 +1,6 @@
 /target
 .DS_Store
+/.task/
+mise.local.toml
+mise.local.lock
+.env

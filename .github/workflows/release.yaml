@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: derive the version from the tag
         id: version
         run: |
@@ -42,7 +44,7 @@ jobs:
 
   build:
     needs: version
-    uses: ./.github/workflows/build.yaml
+    uses: $/.github/workflows/build.yaml
     permissions:
       contents: read
       packages: write
@@ -61,6 +63,7 @@ jobs:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: create the GitHub release
         env:

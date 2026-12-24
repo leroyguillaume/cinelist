@@ -36,14 +36,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and the reasoning behind i
 ### Prerequisites
 
 - Docker, for the development database: <https://docs.docker.com/get-started/get-docker/>
-- Rust, through `rustup`; the toolchain version is pinned in
-  [rust-toolchain.toml](rust-toolchain.toml) and installed on first use:
-
-  ```sh
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-  ```
-
-- Node.js 26 with npm: <https://nodejs.org/en/download>
+- mise, activated in your shell, which installs everything else at the versions
+  pinned in [mise.toml](mise.toml): <https://mise.jdx.dev/getting-started.html>
 
 ### Installation
 
@@ -56,13 +50,21 @@ cd cinelist
 ```
 
 ```sh
-npm ci --prefix web
+mise trust
+```
+
+```sh
+mise install
+```
+
+```sh
+task setup
 ```
 
 ### Configuration
 
 The API is configured through environment variables (or the matching
-`--kebab-case` flags, see `cargo run -p cinelist-api -- --help`).
+`--kebab-case` flags, see `task run:api -- --help`).
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -92,20 +94,20 @@ commands it runs.
 Start the database:
 
 ```sh
-docker compose up -d --wait
+task db
 ```
 
 Start the API on <http://localhost:8080>:
 
 ```sh
-cargo run -p cinelist-api
+task run:api
 ```
 
 In another terminal, start the web front on <http://localhost:5173>; it
 forwards `/api` to the API:
 
 ```sh
-npm --prefix web run dev
+task run:web
 ```
 
 Sign in as `admin` with the `ADMIN_PASSWORD` from `.cargo/config.toml`, then

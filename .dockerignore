@@ -11,6 +11,9 @@ docs
 *.md
 *.png
 docker-compose.yaml
-# The images pin their own toolchain; the file would make rustup download
-# the components it lists.
-rust-toolchain.toml
+mise.toml
+mise.lock
+.mise
+.task
+Taskfile.yml
+.pre-commit-config.yaml

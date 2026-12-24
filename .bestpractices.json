@@ -58,7 +58,7 @@
   "test_status": "Met",
   "test_justification": "Rust and Vitest suites, with the commands to run them, in https://github.com/therealm-tech/cinelist/blob/main/CONTRIBUTING.md#running-the-tests",
   "test_invocation_status": "Met",
-  "test_invocation_justification": "cargo test for the API, npm test for the web front: https://github.com/therealm-tech/cinelist/blob/main/CONTRIBUTING.md#running-the-tests",
+  "test_invocation_justification": "task test runs the API and web suites: https://github.com/therealm-tech/cinelist/blob/main/CONTRIBUTING.md#running-the-tests",
   "test_continuous_integration_status": "Met",
   "test_continuous_integration_justification": "The quality workflow runs both suites on every pull request and on main: https://github.com/therealm-tech/cinelist/blob/main/.github/workflows/quality.yaml",
   "test_policy_status": "Met",
