@@ -29,11 +29,11 @@ function ListCard({ list }: { list: ListSummary }) {
   return (
     <article className="card list-card">
       <div className="list-card-head">
-        <div className="stack" style={{ gap: 4 }}>
+        <div className="stack stack-tight list-card-names">
           <Link className="list-card-title" to={`/lists/${list.id}`}>
             {list.name}
           </Link>
-          <span className="muted" style={{ fontSize: 14 }}>
+          <span className="muted small">
             {t("lists.films", { count: list.filmCount })} · {names}
           </span>
         </div>

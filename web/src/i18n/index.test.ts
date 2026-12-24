@@ -18,9 +18,11 @@ describe("errorKey", () => {
     expect(errorKey(new TypeError("Failed to fetch"))).toBe("errors.offline");
   });
 
-  it("keeps a network failure while online generic", () => {
+  it("says the server is unreachable when a request fails while online", () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
 
-    expect(errorKey(new TypeError("Failed to fetch"))).toBe("errors.generic");
+    const key = errorKey(new TypeError("Failed to fetch"));
+
+    expect(key).toBe("errors.unreachable");
   });
 });

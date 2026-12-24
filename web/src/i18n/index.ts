@@ -1,6 +1,6 @@
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
-import { ApiError, isOfflineError } from "../lib/api";
+import { ApiError, isNetworkError, isOfflineError } from "../lib/api";
 import { logger } from "../lib/logger";
 import { en } from "./en";
 import { fr } from "./fr";
@@ -46,13 +46,15 @@ export function initI18n(language: Language = storedLanguage() ?? browserLanguag
   });
 }
 
-/** Translation key of the message explaining `error`. */
 export function errorKey(error: unknown): string {
   if (error instanceof ApiError && error.code in fr.errors) {
     return `errors.${error.code}`;
   }
   if (isOfflineError(error)) {
     return "errors.offline";
+  }
+  if (isNetworkError(error)) {
+    return "errors.unreachable";
   }
   return "errors.generic";
 }

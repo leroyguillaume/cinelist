@@ -1,6 +1,7 @@
 import { type FormEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ErrorText } from "../components/ErrorText";
 import { ChartIcon, MoreIcon } from "../components/Icons";
 import { ListHeader, TurnOrder } from "../components/ListHeader";
@@ -24,6 +25,7 @@ function FilmRow({ list, film, index }: { list: List; film: Film; index: number 
   const menu = useRef<HTMLDetailsElement>(null);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(film.title);
+  const [confirming, setConfirming] = useState(false);
   const frozen = list.activeSelection !== null;
 
   const submit = (event: FormEvent) => {
@@ -58,7 +60,11 @@ function FilmRow({ list, film, index }: { list: List; film: Film; index: number 
           </button>
         </form>
       ) : (
-        <Link className="film-row-title" to={`/lists/${list.id}/films/${film.id}`}>
+        <Link
+          className="film-row-title"
+          to={`/lists/${list.id}/films/${film.id}`}
+          title={film.title}
+        >
           {film.title}
         </Link>
       )}
@@ -98,9 +104,7 @@ function FilmRow({ list, film, index }: { list: List; film: Film; index: number 
                 className="menu-item menu-danger"
                 onClick={() => {
                   menu.current?.removeAttribute("open");
-                  if (window.confirm(t("list.confirmRemoveFilm", { title: film.title }))) {
-                    remove.mutate(film.id);
-                  }
+                  setConfirming(true);
                 }}
               >
                 {t("app.remove")}
@@ -108,6 +112,14 @@ function FilmRow({ list, film, index }: { list: List; film: Film; index: number 
             )}
           </div>
         </details>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          message={t("list.confirmRemoveFilm", { title: film.title })}
+          action={t("app.remove")}
+          onConfirm={() => remove.mutate(film.id)}
+          onClose={() => setConfirming(false)}
+        />
       )}
       <ErrorText error={rename.error ?? remove.error} />
     </li>
@@ -126,8 +138,8 @@ function AddFilmForm({ list }: { list: List }) {
   };
 
   return (
-    <section className={missing > 0 ? "notice stack" : "stack"} style={{ gap: 10 }}>
-      {missing > 0 && <p style={{ fontWeight: 600 }}>{t("list.missing", { count: missing })}</p>}
+    <section className={`stack stack-snug${missing > 0 ? " notice" : ""}`}>
+      {missing > 0 && <p className="notice-lead">{t("list.missing", { count: missing })}</p>}
       <form className="inline-form" onSubmit={submit}>
         <label htmlFor="new-film" className="visually-hidden">
           {t("list.filmTitle")}
@@ -192,7 +204,7 @@ function ListAside({ list }: { list: List }) {
   return (
     <aside className="list-aside">
       {list.filmsToAdd === 0 && (
-        <section className="card stack" style={{ gap: 10 }}>
+        <section className="card stack stack-snug">
           <h2>{t("list.turns")}</h2>
           <p className="muted">
             {t("list.turnsEach", {
@@ -202,18 +214,12 @@ function ListAside({ list }: { list: List }) {
         </section>
       )}
       {last && (
-        <Link
-          className="card stack"
-          style={{ gap: 6, textDecoration: "none", color: "inherit" }}
-          to={`/lists/${list.id}/history`}
-        >
-          <span className="muted" style={{ fontSize: 13 }}>
+        <Link className="card card-link stack stack-snug" to={`/lists/${list.id}/history`}>
+          <span className="muted small">
             {t("list.lastSelection", { date: formatDate(last.startedAt, i18n.language) })}
           </span>
           <h2>{winner?.filmTitle ?? t("history.running")}</h2>
-          <span style={{ color: "var(--accent)", fontWeight: 600, fontSize: 14 }}>
-            {t("list.seeHistory")}
-          </span>
+          <span className="card-link-action">{t("list.seeHistory")}</span>
         </Link>
       )}
     </aside>

@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ErrorText } from "../components/ErrorText";
 import { BackIcon, CloseIcon } from "../components/Icons";
 import { Loading } from "../components/Loading";
@@ -54,13 +55,14 @@ function ParticipantRow({ list, participant }: { list: List; participant: Partic
   const rename = useRenameParticipant(list.id);
   const remove = useRemoveParticipant(list.id);
   const [name, setName] = useState(participant.name);
+  const [confirming, setConfirming] = useState(false);
   const idle = list.activeSelection === null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     rename.mutate({ id: participant.id, name: name.trim() });
   };
   return (
-    <li className="stack" style={{ gap: 6 }}>
+    <li className="stack stack-snug">
       <form className="inline-form" onSubmit={submit}>
         <input
           className="input"
@@ -80,18 +82,20 @@ function ParticipantRow({ list, participant }: { list: List; participant: Partic
             type="button"
             className="icon-button"
             aria-label={t("settings.removeParticipant", { name: participant.name })}
-            onClick={() => {
-              if (
-                window.confirm(t("settings.confirmRemoveParticipant", { name: participant.name }))
-              ) {
-                remove.mutate(participant.id);
-              }
-            }}
+            onClick={() => setConfirming(true)}
           >
             <CloseIcon size={18} />
           </button>
         )}
       </form>
+      {confirming && (
+        <ConfirmDialog
+          message={t("settings.confirmRemoveParticipant", { name: participant.name })}
+          action={t("app.remove")}
+          onConfirm={() => remove.mutate(participant.id)}
+          onClose={() => setConfirming(false)}
+        />
+      )}
       <ErrorText error={rename.error ?? remove.error} />
     </li>
   );
@@ -109,13 +113,13 @@ function ParticipantsForm({ list }: { list: List }) {
   return (
     <section className="card stack">
       <h2>{t("settings.participants")}</h2>
-      <ol className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 10 }}>
+      <ol className="stack plain-list">
         {list.participants.map((participant) => (
           <ParticipantRow key={participant.id} list={list} participant={participant} />
         ))}
       </ol>
       {idle && list.participants.length < MAX_PARTICIPANTS && (
-        <form className="stack" style={{ gap: 6 }} onSubmit={submit}>
+        <form className="stack stack-snug" onSubmit={submit}>
           <div className="inline-form">
             <input
               className="input"
@@ -143,6 +147,7 @@ export function ListSettingsPage() {
   const navigate = useNavigate();
   const list = useList(listId);
   const remove = useDeleteList(listId);
+  const [confirming, setConfirming] = useState(false);
   if (list.isPending) {
     return (
       <main className="page">
@@ -158,7 +163,7 @@ export function ListSettingsPage() {
     );
   }
   return (
-    <main className="page" style={{ maxWidth: 720 }}>
+    <main className="page page-narrow">
       <div className="page-header">
         <Link className="icon-button" to={`/lists/${listId}`} aria-label={t("app.back")}>
           <BackIcon />
@@ -174,14 +179,20 @@ export function ListSettingsPage() {
           type="button"
           className="button button-danger"
           disabled={remove.isPending}
-          onClick={() => {
-            if (window.confirm(t("settings.confirmDeleteList", { name: list.data.name }))) {
-              remove.mutate(undefined, { onSuccess: () => navigate("/", { replace: true }) });
-            }
-          }}
+          onClick={() => setConfirming(true)}
         >
           {t("settings.deleteList")}
         </button>
+        {confirming && (
+          <ConfirmDialog
+            message={t("settings.confirmDeleteList", { name: list.data.name })}
+            action={t("app.delete")}
+            onConfirm={() =>
+              remove.mutate(undefined, { onSuccess: () => navigate("/", { replace: true }) })
+            }
+            onClose={() => setConfirming(false)}
+          />
+        )}
         <ErrorText error={remove.error} />
       </section>
     </main>

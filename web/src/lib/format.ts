@@ -1,10 +1,15 @@
+const ENGLISH_ORDINAL_SUFFIXES: Partial<Record<Intl.LDMLPluralRule, string>> = {
+  one: "st",
+  two: "nd",
+  few: "rd",
+};
+
 export function formatPlace(place: number, language: string): string {
   if (language.startsWith("fr")) {
     return place === 1 ? "1er" : `${place}e`;
   }
   const rule = new Intl.PluralRules("en", { type: "ordinal" }).select(place);
-  const suffix = { one: "st", two: "nd", few: "rd" }[rule as string] ?? "th";
-  return `${place}${suffix}`;
+  return `${place}${ENGLISH_ORDINAL_SUFFIXES[rule] ?? "th"}`;
 }
 
 export function formatDate(iso: string, language: string): string {

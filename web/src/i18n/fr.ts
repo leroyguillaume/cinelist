@@ -108,8 +108,7 @@ export const fr = {
   },
   selection: {
     quit: "Quitter",
-    undo: "Annuler la dernière élimination",
-    undoShort: "Annuler",
+    undo: "Annuler l'élimination",
     turn: "Au tour de {{name}}",
     turn_elided: "Au tour d'{{name}}",
     step: "Élimination {{step}} sur {{total}}",
@@ -118,6 +117,7 @@ export const fr = {
     lastOne: "Il n'en reste qu'un",
     cancel: "Annuler la sélection",
     confirmCancel: "Annuler cette sélection ? Elle ne laissera aucune trace.",
+    keepPlaying: "Continuer",
   },
   elected: {
     label: "Le film élu",
@@ -125,8 +125,9 @@ export const fr = {
     final: "{{name}} a éliminé {{title}} en finale.",
     replacement: "{{title}} était introuvable : le suivant prend sa place.",
     question: "Vous l'avez regardé ?",
-    watched: "Vu, on le retire de la liste",
-    abandoned: "Abandonné, introuvable",
+    watched: "Vu",
+    watchedNote: "Retiré de la liste",
+    abandoned: "Abandonné",
     next: "{{title}} prend sa place",
     noNext: "Plus aucun film ensuite",
     later: "Décider plus tard",
@@ -171,7 +172,6 @@ export const fr = {
   },
   users: {
     title: "Utilisateurs",
-    intro: "Pas d'inscription : chaque compte naît d'un lien d'invitation.",
     username: "Pseudo",
     create: "Créer et inviter",
     created:
@@ -196,7 +196,8 @@ export const fr = {
     later: "Plus tard",
   },
   errors: {
-    generic: "Quelque chose s'est mal passé. Réessaie.",
+    generic: "Le serveur n'a pas répondu comme prévu. Réessaie.",
+    unreachable: "Serveur injoignable. Vérifie ta connexion et réessaie.",
     offline: "Tu es hors ligne. CineList recharge tout seul dès que la connexion revient.",
     not_found: "Introuvable.",
     unauthenticated: "Ta session a expiré, reconnecte-toi.",

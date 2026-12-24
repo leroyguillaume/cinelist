@@ -55,14 +55,14 @@ export function NewListPage() {
   };
 
   return (
-    <main className="page" style={{ maxWidth: 640 }}>
+    <main className="page page-narrow">
       <div className="page-header">
         <Link className="icon-button page-back" to="/" aria-label={t("app.back")}>
           <BackIcon />
         </Link>
         <h1>{t("newList.title")}</h1>
       </div>
-      <form className="stack" style={{ gap: 22 }} onSubmit={submit}>
+      <form className="stack stack-loose" onSubmit={submit}>
         <div className="field">
           <label htmlFor="list-name">{t("newList.name")}</label>
           <input
@@ -76,7 +76,7 @@ export function NewListPage() {
           />
         </div>
 
-        <fieldset className="field" style={{ border: "none", padding: 0, margin: 0 }}>
+        <fieldset className="field">
           <legend className="field-label">{t("newList.participants")}</legend>
           <p className="hint">{t("newList.participantsHint")}</p>
           {participants.map((participant, index) => (

@@ -61,6 +61,10 @@ or not the device is online
 once and the page shows an offline message instead of a loading screen that
 never ends, and coming back online refetches every query that failed.
 
+Font sizes, font weights and spacing come from the custom properties at the
+top of [`web/src/styles/app.css`](web/src/styles/app.css), and a component's
+variants are named modifier classes there, not inline styles.
+
 The front is an installable web app. `vite-plugin-pwa`, configured in
 [`web/vite.config.ts`](web/vite.config.ts), writes the web manifest, renders
 the PNG icons from [`web/public/favicon.svg`](web/public/favicon.svg) at build

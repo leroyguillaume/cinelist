@@ -109,8 +109,7 @@ export const en: Messages = {
   },
   selection: {
     quit: "Quit",
-    undo: "Undo the last elimination",
-    undoShort: "Undo",
+    undo: "Undo elimination",
     turn: "{{name}}'s turn",
     turn_elided: "{{name}}'s turn",
     step: "Elimination {{step}} of {{total}}",
@@ -119,6 +118,7 @@ export const en: Messages = {
     lastOne: "Only one is left",
     cancel: "Cancel the selection",
     confirmCancel: "Cancel this selection? It will leave no trace.",
+    keepPlaying: "Keep playing",
   },
   elected: {
     label: "The chosen film",
@@ -126,8 +126,9 @@ export const en: Messages = {
     final: "{{name}} eliminated {{title}} in the final.",
     replacement: "{{title}} could not be found: the next one takes its place.",
     question: "Did you watch it?",
-    watched: "Watched, remove it from the list",
-    abandoned: "Abandoned, not available",
+    watched: "Watched",
+    watchedNote: "Removed from the list",
+    abandoned: "Abandoned",
     next: "{{title}} takes its place",
     noNext: "No film left after this one",
     later: "Decide later",
@@ -172,7 +173,6 @@ export const en: Messages = {
   },
   users: {
     title: "Users",
-    intro: "No sign-up: every account starts with an invitation link.",
     username: "Username",
     create: "Create and invite",
     created:
@@ -197,7 +197,8 @@ export const en: Messages = {
     later: "Later",
   },
   errors: {
-    generic: "Something went wrong. Try again.",
+    generic: "The server did not answer as expected. Try again.",
+    unreachable: "Server unreachable. Check your connection and try again.",
     offline: "You are offline. CineList reloads on its own as soon as the connection is back.",
     not_found: "Not found.",
     unauthenticated: "Your session expired, sign in again.",

@@ -152,7 +152,6 @@ export function pageSchema<T extends z.ZodType>(item: T) {
     total: z.number(),
   });
 }
-export type Page<T> = { items: T[]; page: number; perPage: number; total: number };
 
 export const problemSchema = z.object({
   status: z.number(),
