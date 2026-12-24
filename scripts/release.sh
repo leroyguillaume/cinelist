@@ -5,24 +5,28 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/release.sh [--dry-run] <version>
-       scripts/release.sh [--dry-run] --chart [--app-version <version>] <version>
+Usage: scripts/release.sh app   (<version> | --major | --minor | --patch) [--dry-run]
+       scripts/release.sh chart (<version> | --major | --minor | --patch)
+                                [--app-version <version>] [--dry-run]
 
-Releases the application (tag vX.Y.Z: API and web images), or with --chart the
-Helm chart (tag chart-X.Y.Z), which versions on its own.
+Releases the application (tag vX.Y.Z: API and web images) or the Helm chart
+(tag chart-X.Y.Z), which versions on its own.
 
 Options:
-  --chart                  release the Helm chart instead of the application
+  --major, --minor, --patch
+                           increment the committed version; a prerelease takes
+                           an explicit version instead
   --app-version <version>  application version the chart deploys
                            (default: the latest v* tag)
   --dry-run                show what would change, change nothing
   -h, --help               show this help
 
 Examples:
-  scripts/release.sh 1.2.0
-  scripts/release.sh --chart 0.3.0
-  scripts/release.sh --chart --app-version 1.1.0 0.3.1
-  scripts/release.sh --dry-run 1.2.1
+  scripts/release.sh app --minor
+  scripts/release.sh app 1.2.0-rc1
+  scripts/release.sh chart --patch
+  scripts/release.sh chart 0.3.1 --app-version 1.1.0
+  scripts/release.sh app --patch --dry-run
 USAGE
 }
 
@@ -31,16 +35,34 @@ die() {
   exit 1
 }
 
-chart=false
+usage_error() {
+  echo "error: $*" >&2
+  echo >&2
+  usage >&2
+  exit 1
+}
+
+case "${1:-}" in
+  app) chart=false ;;
+  chart) chart=true ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  "") usage_error "name what to release: app or chart" ;;
+  *) usage_error "the first argument is app or chart, not $1" ;;
+esac
+shift
+
 dry_run=false
 app_version=""
-version=""
+target=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --chart) chart=true ;;
     --dry-run) dry_run=true ;;
     --app-version)
-      [ $# -ge 2 ] || die "--app-version needs a value"
+      $chart || usage_error "--app-version only applies to chart"
+      [ -n "${2:-}" ] || usage_error "--app-version needs a value"
       app_version="$2"
       shift
       ;;
@@ -48,19 +70,23 @@ while [ $# -gt 0 ]; do
       usage
       exit 0
       ;;
-    -*) die "unknown option $1 (see --help)" ;;
-    *)
-      [ -z "$version" ] || die "only one version can be given"
-      version="$1"
+    --major | --minor | --patch | [!-]*)
+      [ -z "$target" ] || usage_error "give one version or one of --major, --minor, --patch, not both ${target} and $1"
+      target="$1"
       ;;
+    *) usage_error "unknown argument '$1'" ;;
   esac
   shift
 done
 
 semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
-[ -n "$version" ] || die "a version is required (see --help)"
-[[ "$version" =~ $semver ]] || die "${version} is not a semantic version (X.Y.Z)"
-[ -z "$app_version" ] || $chart || die "--app-version only applies to --chart"
+case "$target" in
+  "") usage_error "a version, --major, --minor or --patch is required" ;;
+  --*) ;;
+  *) [[ "$target" =~ $semver ]] || usage_error "${target} is not a semantic version (X.Y.Z)" ;;
+esac
+[ -z "$app_version" ] || [[ "$app_version" =~ $semver ]] \
+  || usage_error "${app_version} is not a semantic version (X.Y.Z)"
 
 cd "$(git rev-parse --show-toplevel)"
 git rev-parse --quiet --verify HEAD > /dev/null || die "the repository has no commit yet"
@@ -77,25 +103,48 @@ behind="$(git rev-list --count "HEAD..origin/${branch}")"
 
 chart_file=charts/cinelist/Chart.yaml
 if $chart; then
+  artefact=chart
+  current="$(sed -n 's/^version: *//p' "$chart_file")"
+else
+  artefact=app
+  current="$(sed -n 's/^version = "\(.*\)"$/\1/p' api/Cargo.toml)"
+fi
+
+case "$target" in
+  --*)
+    [[ "$current" =~ $semver ]] || die "the committed ${artefact} version, '${current}', is not a semantic version"
+    major="${BASH_REMATCH[1]}"
+    minor="${BASH_REMATCH[2]}"
+    patch="${BASH_REMATCH[3]}"
+    [ -z "${BASH_REMATCH[4]}" ] || die "${current} is a prerelease; give the version explicitly instead of ${target}"
+    case "$target" in
+      --major) version="$((major + 1)).0.0" ;;
+      --minor) version="${major}.$((minor + 1)).0" ;;
+      --patch) version="${major}.${minor}.$((patch + 1))" ;;
+    esac
+    ;;
+  *) version="$target" ;;
+esac
+
+if $chart; then
   tag="chart-${version}"
   if [ -z "$app_version" ]; then
-    latest="$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
+    # Without the suffix setting, git sorts 1.4.0-rc1 above 1.4.0.
+    latest="$(git -c versionsort.suffix=- tag --list 'v*' --sort=-version:refname | head -n 1)"
     [ -n "$latest" ] || die "no application release (v*) exists yet; pass --app-version"
     app_version="${latest#v}"
   fi
-  [[ "$app_version" =~ $semver ]] || die "${app_version} is not a semantic version"
   git rev-parse --quiet --verify "refs/tags/v${app_version}" > /dev/null \
     || die "v${app_version} is not a released application version"
-  current="$(sed -n 's/^version: *//p' "$chart_file")"
   subject="chart: release ${version}"
 else
   tag="v${version}"
-  current="$(sed -n 's/^version = "\(.*\)"$/\1/p' api/Cargo.toml)"
   subject="release ${version}"
 fi
 ! git rev-parse --quiet --verify "refs/tags/${tag}" > /dev/null || die "tag ${tag} already exists"
 
 if $dry_run; then
+  echo "artefact:        ${artefact}"
   echo "current version: ${current}"
   echo "target version:  ${version}"
   $chart && echo "app version:     ${app_version}"

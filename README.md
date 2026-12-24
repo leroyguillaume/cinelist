@@ -148,9 +148,6 @@ kubectl --namespace cinelist create secret generic cinelist-jwt --from-literal=J
 helm install cinelist oci://ghcr.io/therealm-tech/charts/cinelist --version 0.2.1 --namespace cinelist --set global.host=<hostname> --set api.admin.existingSecret.name=cinelist-admin --set api.jwt.existingSecret.name=cinelist-jwt --set httpRoute.enabled=true --set httpRoute.gateway.name=<gateway> --set httpRoute.gateway.namespace=<gateway-namespace>
 ```
 
-Releases are cut with [scripts/release.sh](scripts/release.sh), as described in
-[CONTRIBUTING.md](CONTRIBUTING.md#releasing).
-
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

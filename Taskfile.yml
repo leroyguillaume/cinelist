@@ -121,3 +121,9 @@ tasks:
       - setup:web
     cmds:
       - npm --prefix web run dev
+
+  release:
+    desc: Bump, commit and tag a release, then ask before pushing
+    interactive: true
+    cmds:
+      - scripts/release.sh {{.CLI_ARGS}}
