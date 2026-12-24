@@ -211,8 +211,10 @@ deletes its whole history.
   foreground, since an installed app can stay open for days.
 - **Minimal images.** Both images are `FROM scratch` with static musl
   binaries, run as UID 65532, and need no writable filesystem. They carry no
-  shell and no HTTP client, hence no Docker `HEALTHCHECK`: health is checked
-  by the Kubernetes probes the chart declares.
+  shell and no HTTP client, so their Docker `HEALTHCHECK` runs
+  [`cinelist-healthcheck`](healthcheck/src/main.rs), a dependency-free binary
+  that queries the server over the loopback. Kubernetes ignores that
+  instruction and uses the probes the chart declares.
 
 ## Invariants and constraints
 

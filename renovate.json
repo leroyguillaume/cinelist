@@ -79,7 +79,7 @@
       "groupName": "i18next"
     },
     {
-      "description": "mise.toml and api/Dockerfile stay on one Rust",
+      "description": "mise.toml and both Dockerfiles stay on one Rust",
       "matchDepNames": ["rust"],
       "groupName": "rust"
     },

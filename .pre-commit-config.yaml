@@ -129,13 +129,13 @@ repos:
           - dockerfile
       - id: trivy-dockerfile-api
         name: trivy config (api/Dockerfile)
-        entry: trivy config --quiet --exit-code 1 --ignorefile .trivyignore.yaml api/Dockerfile
+        entry: trivy config --quiet --exit-code 1 api/Dockerfile
         language: system
-        files: ^(api/Dockerfile|\.trivyignore\.yaml)$
+        files: ^api/Dockerfile$
         pass_filenames: false
       - id: trivy-dockerfile-web
         name: trivy config (web/Dockerfile)
-        entry: trivy config --quiet --exit-code 1 --ignorefile .trivyignore.yaml web/Dockerfile
+        entry: trivy config --quiet --exit-code 1 web/Dockerfile
         language: system
-        files: ^(web/Dockerfile|\.trivyignore\.yaml)$
+        files: ^web/Dockerfile$
         pass_filenames: false
