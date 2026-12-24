@@ -15,7 +15,7 @@ FROM chef AS builder
 COPY --from=planner /usr/local/src/cinelist/recipe.json recipe.json
 RUN cargo chef cook --release --locked --recipe-path recipe.json
 COPY . .
-RUN cargo build --release --locked --package cinelist-api \
+RUN cargo build --release --locked --package cinelist-api --package cinelist-healthcheck \
  && addgroup -S -g 65532 cinelist \
  && adduser -S -D -H -u 65532 -G cinelist -h /nonexistent -s /sbin/nologin cinelist
 
@@ -23,6 +23,9 @@ FROM scratch
 COPY --from=builder /etc/passwd /etc/group /etc/
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=builder /usr/local/src/cinelist/target/release/cinelist-api /usr/local/bin/cinelist-api
+COPY --from=builder /usr/local/src/cinelist/target/release/cinelist-healthcheck /usr/local/bin/cinelist-healthcheck
+ENV BIND_ADDR=0.0.0.0:8080
 USER 65532:65532
 EXPOSE 8080
+HEALTHCHECK --timeout=3s CMD ["/usr/local/bin/cinelist-healthcheck", "BIND_ADDR", "/healthz"]
 ENTRYPOINT ["/usr/local/bin/cinelist-api"]

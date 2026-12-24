@@ -106,6 +106,18 @@ repos:
         language: system
         files: ^charts/
         pass_filenames: false
+      # `0` is falsy in a Go template: a `default` on this value would drop it.
+      - id: helm-zero-revision-history
+        name: helm template (revisionHistoryLimit 0 is kept)
+        entry: >-
+          bash -euo pipefail -c '
+          zeros() { helm template lint charts/cinelist --values charts/cinelist/values-lint.yaml --set "$1" | grep -c "^  revisionHistoryLimit: 0$"; };
+          test "$(zeros global.revisionHistoryLimit=0)" -eq 2;
+          test "$(zeros api.revisionHistoryLimit=0)" -eq 1;
+          test "$(zeros web.revisionHistoryLimit=0)" -eq 1'
+        language: system
+        files: ^charts/
+        pass_filenames: false
       - id: helm-docs
         name: helm-docs
         entry: helm-docs --chart-search-root charts
@@ -129,13 +141,13 @@ repos:
           - dockerfile
       - id: trivy-dockerfile-api
         name: trivy config (api/Dockerfile)
-        entry: trivy config --quiet --exit-code 1 --ignorefile .trivyignore.yaml api/Dockerfile
+        entry: trivy config --quiet --exit-code 1 api/Dockerfile
         language: system
-        files: ^(api/Dockerfile|\.trivyignore\.yaml)$
+        files: ^api/Dockerfile$
         pass_filenames: false
       - id: trivy-dockerfile-web
         name: trivy config (web/Dockerfile)
-        entry: trivy config --quiet --exit-code 1 --ignorefile .trivyignore.yaml web/Dockerfile
+        entry: trivy config --quiet --exit-code 1 web/Dockerfile
         language: system
-        files: ^(web/Dockerfile|\.trivyignore\.yaml)$
+        files: ^web/Dockerfile$
         pass_filenames: false

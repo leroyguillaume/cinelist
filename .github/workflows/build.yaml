@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - api/**
+      - healthcheck/**
       - web/**
       - Cargo.toml
       - Cargo.lock
@@ -15,6 +16,7 @@ on:
   pull_request:
     paths:
       - api/**
+      - healthcheck/**
       - web/**
       - Cargo.toml
       - Cargo.lock

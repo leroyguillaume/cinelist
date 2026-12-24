@@ -1,11 +1,6 @@
-# Checks the images and the chart deliberately does not satisfy, each with its reason. A
+# Checks the chart deliberately does not satisfy, each with its reason. A
 # finding the chart can fix is fixed in the chart, never listed here.
 misconfigurations:
-  - id: DS-0026
-    statement: >-
-      The images are `FROM scratch` with no shell and no HTTP client for a
-      `HEALTHCHECK` to run. Kubernetes ignores that instruction anyway; the
-      chart's liveness and readiness probes check both servers.
   - id: KSV-0011
     statement: >-
       No `resources.limits.cpu`, chart-wide and deliberate. CPU is compressible,

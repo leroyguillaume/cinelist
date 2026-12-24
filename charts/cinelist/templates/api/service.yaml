@@ -1,3 +1,4 @@
+{{- $values := include "cinelist.values" (dict "ctx" $ "component" "api") | fromYaml }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -9,5 +10,5 @@ spec:
     {{- include "cinelist.selectorLabels" (dict "ctx" $ "component" "api") | nindent 4 }}
   ports:
     - name: http
-      port: {{ .Values.api.service.port }}
+      port: {{ $values.service.port }}
       targetPort: http

@@ -167,7 +167,7 @@ elif [ "$current" != "$version" ]; then
   command -v cargo-set-version > /dev/null || die "cargo set-version is missing: cargo install cargo-edit"
   cargo set-version --workspace "$version"
   npm --prefix web version "$version" --no-git-tag-version > /dev/null
-  git add Cargo.lock api/Cargo.toml web/package.json web/package-lock.json
+  git add Cargo.lock api/Cargo.toml healthcheck/Cargo.toml web/package.json web/package-lock.json
 fi
 # The first release ships the version the repository was created with: there is
 # nothing to commit, and the tag goes on HEAD.

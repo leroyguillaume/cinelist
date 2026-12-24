@@ -1,0 +1,11 @@
+[package]
+name = "cinelist-healthcheck"
+version = "0.2.1"
+description = "Health check command of the CineList images"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
