@@ -25,8 +25,11 @@ mise install
 task setup
 ```
 
-`task setup` installs the web dependencies and the git hooks. With mise
-activated in your shell, it also runs each time you enter the repository.
+`task setup` deploys the agent skills [pollen.yaml](pollen.yaml) declares,
+then installs the web dependencies and the git hooks. With mise activated in
+your shell, it also runs each time you enter the repository. To give agents
+another skill, add it to `pollen.yaml`, never to `.claude/skills/` or
+`.agents/skills/`: both are generated and ignored by git.
 
 Cutting releases needs `cargo-edit` as well:
 

@@ -1,0 +1,48 @@
+version: 2
+clients: all
+repos:
+  - repo: https://github.com/leroyguillaume/skills
+    revision: b462519eed497ce8f3fac582ba4083e878f65b39  # main
+    skills:
+      - path: adr-conventions
+      - path: api-conventions
+      - path: architecture-conventions
+      - path: ci-conventions
+      - path: commit-conventions
+      - path: config-conventions
+      - path: contributing-conventions
+      - path: cryptography-conventions
+      - path: dependency-update-conventions
+      - path: diagram-conventions
+      - path: docker-conventions
+      - path: documentation-conventions
+      - path: frontend-conventions
+      - path: github-actions-conventions
+      - path: github-issue-conventions
+      - path: github-pr-conventions
+      - path: github-repo-settings
+      - path: helm-conventions
+      - path: logging-conventions
+      - path: logo-conventions
+      - path: mise-conventions
+      - path: openssf-conventions
+      - path: pollen-conventions
+      - path: pr-conventions
+      - path: pre-commit-conventions
+      - path: project-metadata-conventions
+      - path: readme-conventions
+      - path: release-script-conventions
+      - path: release-supply-chain-conventions
+      - path: renovate-setup-conventions
+      - path: rest-conventions
+      - path: rust-build-conventions
+      - path: rust-conventions
+      - path: rust-http-conventions
+      - path: security-policy-conventions
+      - path: signal-handling-conventions
+      - path: sql-conventions
+      - path: task-conventions
+      - path: test-conventions
+      - path: ui-copy-conventions
+      - path: web-layout-conventions
+      - path: yaml-conventions

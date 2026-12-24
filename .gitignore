@@ -1,6 +1,8 @@
 /target
 .DS_Store
 /.task/
+.claude/skills/
+.agents/skills/
 mise.local.toml
 mise.local.lock
 .env
