@@ -50,7 +50,7 @@ global:
 api:
   image:
     # -- Image repository.
-    repository: leroyguillaume/cinelist-api
+    repository: therealm-tech/cinelist-api
     # -- (string) Image tag. Defaults to the chart's `appVersion`.
     tag: ~
   # -- Number of API pods.
@@ -132,7 +132,7 @@ api:
 web:
   image:
     # -- Image repository.
-    repository: leroyguillaume/cinelist-web
+    repository: therealm-tech/cinelist-web
     # -- (string) Image tag. Defaults to the chart's `appVersion`.
     tag: ~
   # -- Number of web pods.

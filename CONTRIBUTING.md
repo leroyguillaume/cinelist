@@ -1,7 +1,7 @@
 # Contributing
 
 Changes come in as pull requests on
-<https://github.com/leroyguillaume/cinelist>. The short version: install the
+<https://github.com/therealm-tech/cinelist>. The short version: install the
 tools below, run `pre-commit install`, keep `pre-commit run --all-files` and
 the test suites green.
 
