@@ -15,9 +15,9 @@ function SelectionCard({ selection }: { selection: Selection }) {
   const running = selection.phase !== "completed";
   const entries = ranking(selection);
   return (
-    <article className="card stack" style={{ gap: 10 }}>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <span className="muted" style={{ fontSize: 13 }}>
+    <article className="card stack stack-snug">
+      <div className="row row-between">
+        <span className="muted small">
           {t("history.started", {
             date: formatDate(selection.startedAt, i18n.language),
             name: selection.starterName,
@@ -33,25 +33,21 @@ function SelectionCard({ selection }: { selection: Selection }) {
       </div>
       {!running && <h2>{watched?.filmTitle ?? t("history.nothing")}</h2>}
       {abandoned.map((verdict) => (
-        <p key={verdict.place} className="muted" style={{ fontSize: 14 }}>
-          <span style={{ textDecoration: "line-through" }}>{verdict.filmTitle}</span>{" "}
-          {t("history.abandonedLine")}
+        <p key={verdict.place} className="muted small">
+          <s>{verdict.filmTitle}</s> {t("history.abandonedLine")}
         </p>
       ))}
       {entries.length > 0 && (
         <details>
-          <summary className="link-button" style={{ color: "var(--accent)", padding: "8px 0" }}>
+          <summary className="link-button link-button-accent">
             {t("history.positions", { count: selection.filmCount })}
           </summary>
-          <ol
-            className="stack"
-            style={{ gap: 8, listStyle: "none", margin: "8px 0 0", padding: 0 }}
-          >
+          <ol className="stack stack-snug plain-list">
             {entries.map((entry) => (
               <li key={entry.place} className="ranking-row">
                 <span className="ranking-place">{formatPlace(entry.place, i18n.language)}</span>
                 <span className="ranking-title">{entry.title}</span>
-                <span className="muted">{entry.eliminatedBy ?? t("history.elected")}</span>
+                <span className="ranking-name">{entry.eliminatedBy ?? t("history.elected")}</span>
               </li>
             ))}
           </ol>

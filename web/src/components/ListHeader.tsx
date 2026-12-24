@@ -35,10 +35,8 @@ export function ListHeader({ list }: { list: List }) {
 export function TurnOrder({ list }: { list: List }) {
   const { t } = useTranslation();
   return (
-    <div className="row" style={{ flexWrap: "wrap" }}>
-      <span className="muted" style={{ fontSize: 13 }}>
-        {t("list.turnOrder")}
-      </span>
+    <div className="row row-wrap">
+      <span className="muted small">{t("list.turnOrder")}</span>
       {list.participants.map((participant, index) => (
         <span
           key={participant.id}

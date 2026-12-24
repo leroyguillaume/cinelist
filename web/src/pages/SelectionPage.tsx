@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ErrorText } from "../components/ErrorText";
 import { CheckIcon, CloseIcon, UndoIcon } from "../components/Icons";
 import { Splash } from "../components/Loading";
@@ -21,14 +23,14 @@ function EliminatedPanel({ selection }: { selection: Selection }) {
   const { t, i18n } = useTranslation();
   return (
     <section className="eliminated-panel" aria-live="polite">
-      <h2 className="muted" style={{ fontSize: 13, fontFamily: "var(--font-body)" }}>
+      <h2 className="eliminated-heading">
         {t("selection.eliminated", { count: selection.eliminations.length })}
       </h2>
       {selection.eliminations.map((elimination) => (
         <div key={elimination.id} className="ranking-row">
           <span className="ranking-place">{formatPlace(elimination.place, i18n.language)}</span>
           <span className="ranking-title ranking-struck">{elimination.filmTitle}</span>
-          <span className="muted">{elimination.participantName}</span>
+          <span className="ranking-name">{elimination.participantName}</span>
         </div>
       ))}
     </section>
@@ -40,13 +42,14 @@ export function EliminationView({ listId, selection }: ViewProps) {
   const navigate = useNavigate();
   const eliminate = useEliminate(listId, selection.id);
   const cancel = useCancelSelection(listId, selection.id);
+  const [confirming, setConfirming] = useState(false);
   const player = selection.currentParticipant?.name ?? "";
   const total = selection.filmCount - 1;
   const done = selection.eliminations.length;
   return (
     <div className="selection-layout">
-      <div className="stack" style={{ gap: 18 }}>
-        <div className="stack" style={{ gap: 8 }}>
+      <div className="stack stack-loose">
+        <div className="stack stack-snug">
           <h1 className="turn-title">
             {elides(player)
               ? t("selection.turn", { name: player, context: "elided" })
@@ -83,14 +86,21 @@ export function EliminationView({ listId, selection }: ViewProps) {
           type="button"
           className="link-button"
           disabled={cancel.isPending}
-          onClick={() => {
-            if (window.confirm(t("selection.confirmCancel"))) {
-              cancel.mutate(undefined, { onSuccess: () => navigate(`/lists/${listId}`) });
-            }
-          }}
+          onClick={() => setConfirming(true)}
         >
           {t("selection.cancel")}
         </button>
+        {confirming && (
+          <ConfirmDialog
+            message={t("selection.confirmCancel")}
+            action={t("selection.cancel")}
+            dismiss={t("selection.keepPlaying")}
+            onConfirm={() =>
+              cancel.mutate(undefined, { onSuccess: () => navigate(`/lists/${listId}`) })
+            }
+            onClose={() => setConfirming(false)}
+          />
+        )}
         <ErrorText error={cancel.error} />
       </div>
     </div>
@@ -116,7 +126,7 @@ export function VerdictView({ listId, selection }: ViewProps) {
         <h1 className="elected-title">{candidate.title}</h1>
       </div>
       <div className="verdict-actions">
-        <p className="muted" style={{ fontSize: 17, lineHeight: 1.5 }}>
+        <p className="muted">
           {candidate.place === 1 ? (
             <>
               {t("elected.survivor", { count: selection.filmCount })}{" "}
@@ -127,29 +137,34 @@ export function VerdictView({ listId, selection }: ViewProps) {
             previous && t("elected.replacement", { title: previous.filmTitle })
           )}
         </p>
-        <h2 style={{ fontSize: 22, marginTop: 12 }}>{t("elected.question")}</h2>
+        <h2 className="verdict-question">{t("elected.question")}</h2>
         <button
           type="button"
-          className="button button-primary"
+          className="button button-primary verdict-button"
           disabled={judge.isPending}
           onClick={() => judge.mutate({ filmId: candidate.filmId, outcome: "watched" })}
         >
           <CheckIcon size={20} />
-          {t("elected.watched")}
+          <span className="verdict-choice">
+            <span>{t("elected.watched")}</span>
+            <span className="verdict-note">{t("elected.watchedNote")}</span>
+          </span>
         </button>
         <button
           type="button"
-          className="button button-outline verdict-secondary"
+          className="button button-outline verdict-button"
           disabled={judge.isPending}
           onClick={() => judge.mutate({ filmId: candidate.filmId, outcome: "abandoned" })}
         >
-          <span>{t("elected.abandoned")}</span>
-          <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>
-            {next ? t("elected.next", { title: next.filmTitle }) : t("elected.noNext")}
+          <span className="verdict-choice">
+            <span>{t("elected.abandoned")}</span>
+            <span className="verdict-note muted">
+              {next ? t("elected.next", { title: next.filmTitle }) : t("elected.noNext")}
+            </span>
           </span>
         </button>
         <ErrorText error={judge.error} />
-        <Link className="link-button" style={{ alignSelf: "center" }} to={`/lists/${listId}`}>
+        <Link className="link-button verdict-later" to={`/lists/${listId}`}>
           {t("elected.later")}
         </Link>
       </div>
@@ -162,7 +177,7 @@ function CompletedView({ listId, selection }: ViewProps) {
   const watched = selection.verdicts.find((verdict) => verdict.outcome === "watched");
   return (
     <div className="elected">
-      <div className="stack" style={{ alignItems: "center", textAlign: "center" }}>
+      <div className="stack completed">
         <h1>{t("completed.title")}</h1>
         <p className="muted">
           {watched ? t("completed.watched", { title: watched.filmTitle }) : t("completed.nothing")}
@@ -212,11 +227,13 @@ export function SelectionPage() {
         <Link className="icon-button" to={`/lists/${listId}`} aria-label={t("selection.quit")}>
           <CloseIcon />
         </Link>
-        <span className="focus-bar-title">{list.data?.name}</span>
+        <span className="focus-bar-title" title={list.data?.name}>
+          {list.data?.name}
+        </span>
         {selection.data ? (
           <UndoButton listId={listId} selection={selection.data} />
         ) : (
-          <span style={{ width: 44 }} />
+          <span className="icon-slot" />
         )}
       </header>
       <main className="focus-body">

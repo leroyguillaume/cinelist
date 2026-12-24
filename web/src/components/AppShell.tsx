@@ -19,31 +19,25 @@ export function AppShell() {
           <img className="sidebar-logo" src="/logo-title.svg" alt="CineList" />
         </Link>
         <span className="sidebar-heading">{t("lists.title")}</span>
-        <nav className="stack" style={{ gap: 4 }}>
+        <nav className="stack stack-tight">
           {lists.data?.items.map((list) => (
             <NavLink key={list.id} to={`/lists/${list.id}`} className="sidebar-link">
               {list.name}
               {list.activeSelection ? (
                 <span className="badge badge-accent">{t("history.running")}</span>
               ) : (
-                <span className="muted" style={{ fontSize: 13 }}>
-                  {list.filmCount}
-                </span>
+                <span className="sidebar-count muted small">{list.filmCount}</span>
               )}
             </NavLink>
           ))}
         </nav>
-        <Link
-          to="/lists/new"
-          className="button button-dashed button-small"
-          style={{ marginTop: 8 }}
-        >
+        <Link to="/lists/new" className="button button-dashed button-small sidebar-new">
           <PlusIcon size={16} />
           {t("lists.new")}
         </Link>
         <div className="spacer" />
         {user.isAdmin && (
-          <NavLink to="/users" className="sidebar-link" style={{ justifyContent: "flex-start" }}>
+          <NavLink to="/users" className="sidebar-link sidebar-link-icon">
             <UsersIcon size={18} />
             {t("account.users")}
           </NavLink>

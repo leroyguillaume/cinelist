@@ -11,13 +11,16 @@ import { ApiError, isOfflineError, request, requestEmpty } from "./api";
 import { logger } from "./logger";
 import {
   createdUserSchema,
+  type Film,
   filmSchema,
   filmStatisticsSchema,
   invitationSchema,
   invitationTokenSchema,
+  type List,
   listSchema,
   listSummarySchema,
   type Outcome,
+  type Participant,
   pageSchema,
   participantSchema,
   type Session,
@@ -92,10 +95,15 @@ export function useSession() {
   });
 }
 
+export type Credentials = {
+  username: string;
+  password: string;
+};
+
 export function useSignIn() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (credentials: { username: string; password: string }) =>
+    mutationFn: (credentials: Credentials) =>
       request("POST", "/sessions", sessionSchema, credentials),
     onSuccess: (session) => {
       client.clear();
@@ -180,7 +188,7 @@ export function useCreateList() {
 export function useUpdateList(listId: string) {
   const invalidate = useListInvalidation();
   return useMutation({
-    mutationFn: (list: { name: string }) => request("PUT", `/lists/${listId}`, listSchema, list),
+    mutationFn: (list: Pick<List, "name">) => request("PUT", `/lists/${listId}`, listSchema, list),
     onSuccess: () => invalidate(listId),
   });
 }
@@ -208,7 +216,7 @@ export function useAddParticipant(listId: string) {
 export function useRenameParticipant(listId: string) {
   const invalidate = useListInvalidation();
   return useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) =>
+    mutationFn: ({ id, name }: Participant) =>
       request("PUT", `/participants/${id}`, participantSchema, { name }),
     onSuccess: () => invalidate(listId),
   });
@@ -234,7 +242,7 @@ export function useRenameFilm(listId: string) {
   const invalidate = useListInvalidation();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, title }: { id: string; title: string }) =>
+    mutationFn: ({ id, title }: Pick<Film, "id" | "title">) =>
       request("PUT", `/films/${id}`, filmSchema, { title }),
     onSuccess: (film) =>
       Promise.all([
@@ -326,11 +334,16 @@ export function useUndoElimination(listId: string, selectionId: string) {
   });
 }
 
+export type NewVerdict = {
+  filmId: string;
+  outcome: Outcome;
+};
+
 export function useJudge(listId: string, selectionId: string) {
   const client = useQueryClient();
   const refresh = useSelectionStep(listId, selectionId);
   return useMutation({
-    mutationFn: (verdict: { filmId: string; outcome: Outcome }) =>
+    mutationFn: (verdict: NewVerdict) =>
       request("POST", `/selections/${selectionId}/verdicts`, selectionSchema, verdict),
     onSuccess: (selection) => {
       client.setQueryData(keys.selection(selectionId), selection);

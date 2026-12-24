@@ -46,7 +46,7 @@ function Tiles({ stats }: { stats: FilmStatistics }) {
     <div className="tiles">
       {tiles.map((tile) => (
         <div key={tile.label} className="tile">
-          <span className="tile-value" style={tile.accent ? { color: "var(--accent)" } : undefined}>
+          <span className={`tile-value${tile.accent ? " tile-value-accent" : ""}`}>
             {tile.value}
           </span>
           <span className="tile-label">{tile.label}</span>
@@ -60,11 +60,13 @@ function Runs({ stats }: { stats: FilmStatistics }) {
   const { t, i18n } = useTranslation();
   const runs = [...stats.recentRuns].reverse();
   return (
-    <section className="card stack" style={{ gap: 8 }}>
+    <section className="card stack stack-snug">
       <h2>{t("film.runs")}</h2>
-      <div className="run-axis" aria-hidden="true">
-        <span>{t("film.last")}</span>
-        <span>{formatPlace(1, i18n.language)}</span>
+      <div className="run-row" aria-hidden="true">
+        <div className="run-axis">
+          <span>{t("film.last")}</span>
+          <span>{formatPlace(1, i18n.language)}</span>
+        </div>
       </div>
       {runs.map((run) => {
         const x = trackX(run.place, run.filmCount);
@@ -75,9 +77,7 @@ function Runs({ stats }: { stats: FilmStatistics }) {
         });
         return (
           <div key={run.selectionId} className="run-row">
-            <span className="muted" style={{ fontSize: 13 }}>
-              {formatDate(run.startedAt, i18n.language)}
-            </span>
+            <span className="muted small">{formatDate(run.startedAt, i18n.language)}</span>
             <svg
               viewBox={`0 0 ${TRACK_WIDTH} 44`}
               width="100%"
@@ -126,11 +126,11 @@ function Runs({ stats }: { stats: FilmStatistics }) {
 function EliminatedBy({ stats }: { stats: FilmStatistics }) {
   const { t } = useTranslation();
   return (
-    <section className="card stack" style={{ gap: 12 }}>
+    <section className="card stack">
       <h2>{t("film.eliminatedBy")}</h2>
       {stats.eliminatedBy.map((entry) => (
-        <div key={entry.participantName} className="stack" style={{ gap: 6 }}>
-          <div className="row" style={{ justifyContent: "space-between", fontSize: 15 }}>
+        <div key={entry.participantName} className="stack stack-snug">
+          <div className="row row-between">
             <span>{entry.participantName}</span>
             <span className="muted">{t("film.times", { count: entry.count })}</span>
           </div>
@@ -164,7 +164,7 @@ export function FilmStatsPage() {
       <ErrorText error={statistics.error} />
       {stats && (
         <>
-          <div className="stack" style={{ gap: 4 }}>
+          <div className="stack stack-tight">
             <h1>{stats.film.title}</h1>
             <span className="muted">
               {t("film.since", { date: formatDate(stats.film.addedAt, i18n.language) })}

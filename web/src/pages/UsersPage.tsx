@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ErrorText } from "../components/ErrorText";
 import { Loading } from "../components/Loading";
 import { formatDate } from "../lib/format";
@@ -80,19 +81,18 @@ function UserCard({
   const { t } = useTranslation();
   const issue = useIssueInvitation();
   const remove = useDeleteUser();
+  const [confirming, setConfirming] = useState(false);
   return (
     <article className="card user-card">
-      <div className="row" style={{ flexWrap: "wrap" }}>
+      <div className="row row-wrap">
         <h2 className="spacer">{user.username}</h2>
         <StatusBadge user={user} />
       </div>
-      <span className="muted" style={{ fontSize: 14 }}>
-        {t("users.lists", { count: user.listCount })}
-      </span>
+      <span className="muted small">{t("users.lists", { count: user.listCount })}</span>
       {user.isAdmin ? (
         <span className="hint">{t("users.managed")}</span>
       ) : (
-        <div className="row" style={{ flexWrap: "wrap" }}>
+        <div className="row row-wrap">
           <button
             type="button"
             className="button button-outline button-small"
@@ -109,15 +109,19 @@ function UserCard({
             type="button"
             className="button button-danger button-small"
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(t("users.confirmDelete", { username: user.username }))) {
-                remove.mutate(user.id);
-              }
-            }}
+            onClick={() => setConfirming(true)}
           >
             {t("app.delete")}
           </button>
         </div>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          message={t("users.confirmDelete", { username: user.username })}
+          action={t("app.delete")}
+          onConfirm={() => remove.mutate(user.id)}
+          onClose={() => setConfirming(false)}
+        />
       )}
       <ErrorText error={issue.error ?? remove.error} />
     </article>
@@ -143,10 +147,7 @@ export function UsersPage() {
 
   return (
     <main className="page">
-      <div className="stack" style={{ gap: 4 }}>
-        <h1>{t("users.title")}</h1>
-        <p className="muted">{t("users.intro")}</p>
-      </div>
+      <h1>{t("users.title")}</h1>
       <form className="inline-form" onSubmit={submit}>
         <label htmlFor="new-user" className="visually-hidden">
           {t("users.username")}
