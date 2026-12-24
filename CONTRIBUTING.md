@@ -185,22 +185,38 @@ pull request opened with `GITHUB_TOKEN` triggers no workflow. After changing
 
 ## Releasing
 
-Releases are cut with [scripts/release.sh](scripts/release.sh), from an
-up-to-date `main` with a clean tree. It writes the version, commits, tags, and
-asks before pushing; the pushed tag is what publishes. It pushes straight to
-`main`, which the branch ruleset only lets repository admins do.
+`task release` is the only supported way to cut a release, from an up-to-date
+`main` with a clean tree. It runs [scripts/release.sh](scripts/release.sh),
+which writes the version, commits, tags, and asks before pushing; the pushed
+tag is what publishes, through the [release](.github/workflows/release.yaml) or
+[chart](.github/workflows/chart.yaml) workflow. Both refuse a tag that
+disagrees with the committed version.
+
+The release commit goes straight to `main`, without a pull request. The branch
+ruleset only lets repository admins do that, so only an admin can release.
 
 The application — both images — is tagged `vX.Y.Z`:
 
 ```sh
-scripts/release.sh 1.2.0
+task release -- app --minor
 ```
 
 The chart has its own version, tagged `chart-X.Y.Z`, and deploys the latest
-application release unless told otherwise:
+application release unless `--app-version` names another:
 
 ```sh
-scripts/release.sh --chart 0.3.0
+task release -- chart --patch
 ```
 
-`--dry-run` shows what would happen without changing anything.
+`--major`, `--minor` and `--patch` increment the committed version. An explicit
+version replaces them, and is the only way to cut a prerelease or to leave one:
+
+```sh
+task release -- app 1.2.0-rc1
+```
+
+`--dry-run` shows what would happen without changing anything:
+
+```sh
+task release -- app --minor --dry-run
+```
