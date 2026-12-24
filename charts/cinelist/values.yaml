@@ -15,8 +15,8 @@ global:
   imagePullSecrets: []
   # -- Number of pods of each component.
   replicaCount: 1
-  # -- Number of old ReplicaSets each Deployment keeps for rollback.
-  revisionHistoryLimit: 0
+  # -- Number of old ReplicaSets each Deployment keeps for rollback. `0` keeps none.
+  revisionHistoryLimit: 3
   # -- Service in front of each component.
   service:
     # -- Port of the Service.

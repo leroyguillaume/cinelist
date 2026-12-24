@@ -74,7 +74,7 @@ to the front. How to install it is in the
 | global.podSecurityContext.seccompProfile | object | `{"type":"RuntimeDefault"}` | Seccomp profile of the pods. |
 | global.podSecurityContext.seccompProfile.type | string | `"RuntimeDefault"` | Seccomp profile type. |
 | global.replicaCount | int | `1` | Number of pods of each component. |
-| global.revisionHistoryLimit | int | `0` | Number of old ReplicaSets each Deployment keeps for rollback. |
+| global.revisionHistoryLimit | int | `3` | Number of old ReplicaSets each Deployment keeps for rollback. `0` keeps none. |
 | global.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true}` | Container-level security context of every workload. |
 | global.securityContext.allowPrivilegeEscalation | bool | `false` | Forbid privilege escalation. |
 | global.securityContext.capabilities | object | `{"drop":["ALL"]}` | Linux capabilities. |

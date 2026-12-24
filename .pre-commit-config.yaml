@@ -106,6 +106,18 @@ repos:
         language: system
         files: ^charts/
         pass_filenames: false
+      # `0` is falsy in a Go template: a `default` on this value would drop it.
+      - id: helm-zero-revision-history
+        name: helm template (revisionHistoryLimit 0 is kept)
+        entry: >-
+          bash -euo pipefail -c '
+          zeros() { helm template lint charts/cinelist --values charts/cinelist/values-lint.yaml --set "$1" | grep -c "^  revisionHistoryLimit: 0$"; };
+          test "$(zeros global.revisionHistoryLimit=0)" -eq 2;
+          test "$(zeros api.revisionHistoryLimit=0)" -eq 1;
+          test "$(zeros web.revisionHistoryLimit=0)" -eq 1'
+        language: system
+        files: ^charts/
+        pass_filenames: false
       - id: helm-docs
         name: helm-docs
         entry: helm-docs --chart-search-root charts
