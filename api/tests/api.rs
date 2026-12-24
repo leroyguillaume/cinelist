@@ -30,6 +30,7 @@ struct Client {
 struct Reply {
     status: StatusCode,
     location: Option<String>,
+    set_cookie: Option<String>,
     body: Value,
 }
 
@@ -43,7 +44,7 @@ impl Client {
             settings: Arc::new(Settings {
                 token_ttl: Duration::days(30),
                 invitation_ttl: Duration::days(7),
-                cookie_secure: false,
+                cookie_secure: true,
                 jwt: JwtKeys::from_secret(JWT_SECRET),
             }),
         };
@@ -78,13 +79,12 @@ impl Client {
         }
         .expect("request");
         let response = self.app.clone().oneshot(request).await.expect("response");
-        if let Some(set_cookie) = response.headers().get(header::SET_COOKIE) {
-            let pair = set_cookie
-                .to_str()
-                .expect("cookie")
-                .split(';')
-                .next()
-                .expect("pair");
+        let set_cookie = response
+            .headers()
+            .get(header::SET_COOKIE)
+            .map(|cookie| cookie.to_str().expect("cookie").to_owned());
+        if let Some(set_cookie) = &set_cookie {
+            let pair = set_cookie.split(';').next().expect("pair");
             self.cookie = Some(pair.to_owned());
         }
         let status = response.status();
@@ -107,6 +107,7 @@ impl Client {
         Reply {
             status,
             location,
+            set_cookie,
             body,
         }
     }
@@ -673,6 +674,29 @@ async fn a_deleted_user_token_is_rejected(pool: PgPool) {
     assert_eq!(
         camille.get("/api/v1/lists").await.status,
         StatusCode::UNAUTHORIZED
+    );
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn signing_out_clears_the_cookie_with_the_attributes_it_was_set_with(pool: PgPool) {
+    let mut admin = Client::new(pool).await.admin().await;
+
+    let reply = admin.delete("/api/v1/sessions/current").await;
+
+    let cookie = reply.set_cookie.expect("cookie");
+    let mut attributes: Vec<&str> = cookie.split("; ").collect();
+    attributes.retain(|attribute| !attribute.starts_with("Expires="));
+    attributes.sort_unstable();
+    assert_eq!(
+        attributes,
+        [
+            "HttpOnly",
+            "Max-Age=0",
+            "Path=/",
+            "SameSite=Lax",
+            "Secure",
+            "cinelist_token="
+        ]
     );
 }
 

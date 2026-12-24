@@ -173,7 +173,12 @@ async fn current_session(user: CurrentUser) -> Json<SessionResponse> {
     Json(user.into())
 }
 
-async fn delete_session(user: CurrentUser, jar: CookieJar) -> (StatusCode, CookieJar) {
+async fn delete_session(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    jar: CookieJar,
+) -> (StatusCode, CookieJar) {
     info!(user_id = %user.id, "user signed out");
-    (StatusCode::NO_CONTENT, jar.remove(auth::removal_cookie()))
+    let cookie = auth::removal_cookie(state.settings.cookie_secure);
+    (StatusCode::NO_CONTENT, jar.remove(cookie))
 }

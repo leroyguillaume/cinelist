@@ -140,17 +140,21 @@ pub fn issue_token(
 }
 
 pub fn token_cookie(token: String, ttl: Duration, secure: bool) -> Cookie<'static> {
-    Cookie::build((TOKEN_COOKIE, token))
+    let mut cookie = removal_cookie(secure);
+    cookie.set_value(token);
+    cookie.set_max_age(time::Duration::seconds(ttl.num_seconds()));
+    cookie
+}
+
+/// The token cookie, emptied: the same attributes in both keep `Secure` and
+/// `HttpOnly` on the cookie that signs out.
+pub fn removal_cookie(secure: bool) -> Cookie<'static> {
+    Cookie::build((TOKEN_COOKIE, ""))
         .path("/")
         .http_only(true)
         .secure(secure)
         .same_site(SameSite::Lax)
-        .max_age(time::Duration::seconds(ttl.num_seconds()))
         .build()
-}
-
-pub fn removal_cookie() -> Cookie<'static> {
-    Cookie::build((TOKEN_COOKIE, "")).path("/").build()
 }
 
 /// The `Authorization: Bearer` token, else the token cookie.
