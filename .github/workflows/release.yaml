@@ -51,22 +51,62 @@ jobs:
       contents: read
       packages: write
       security-events: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     with:
       push: true
       version: ${{ needs.version.outputs.version }}
 
   github-release:
     if: ${{ !contains(github.ref_name, '-') }}
-    needs: build
+    needs:
+      - version
+      - build
     runs-on: ubuntu-26.04
     permissions:
       contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: download the SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: sbom-*
+          path: /tmp/release
+          merge-multiple: true
+      - name: list the images as attestation subjects
+        env:
+          IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/cinelist
+          API_DIGEST: ${{ needs.build.outputs.api-digest }}
+          WEB_DIGEST: ${{ needs.build.outputs.web-digest }}
+        run: |
+          {
+            echo "${API_DIGEST#sha256:}  ${IMAGE_PREFIX}-api"
+            echo "${WEB_DIGEST#sha256:}  ${IMAGE_PREFIX}-web"
+          } > /tmp/subjects.txt
+      # A push to the registry takes a single subject, so the attestations
+      # pushed with the images cannot give one bundle covering both.
+      - name: attest both images in one bundle
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-checksums: /tmp/subjects.txt
+      - name: name the release files after the version
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" "/tmp/release/cinelist-${VERSION}.sigstore.json"
+          for image in api web; do
+            mv "/tmp/release/cinelist-${image}.cdx.json" "/tmp/release/cinelist-${image}-${VERSION}.cdx.json"
+          done
       - name: create the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -77,4 +117,5 @@ jobs:
           if [ -n "$previous" ]; then
             args=(--notes-start-tag "$previous")
           fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag "${args[@]}"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag "${args[@]}" \
+            /tmp/release/*

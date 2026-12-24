@@ -153,8 +153,8 @@ satisfy carries its reason.
 | [security](.github/workflows/security.yaml) | vulnerability scan of the code and the latest images; its nightly run can fail with no change of yours | `trivy fs .` |
 | [scorecard](.github/workflows/scorecard.yaml) | OpenSSF Scorecard grade of the supply-chain practices, behind the README badge | — |
 | [renovate](.github/workflows/renovate.yaml) | dependency updates, daily | — (run it from the Actions tab with `dryRun`) |
-| [release](.github/workflows/release.yaml) | image publish and GitHub release, from a `v*` tag | — |
-| [chart](.github/workflows/chart.yaml) | chart publish, from a `chart-*` tag | `helm package charts/cinelist` |
+| [release](.github/workflows/release.yaml) | image publish and GitHub release, with their attestations and SBOMs, from a `v*` tag | — |
+| [chart](.github/workflows/chart.yaml) | chart publish and attestation, from a `chart-*` tag | `helm package charts/cinelist` |
 
 `quality` and `security` must be green to merge; `build` only runs when its
 inputs change, so it is not a required check, and `coverage` reports without
@@ -163,7 +163,16 @@ rather than a workflow file; it is not required either, but its alerts are
 fixed like any other finding. Fixable high and critical vulnerabilities fail
 `build` and `security`; the rest is reported without blocking. The publishing
 jobs use only the workflow's own `GITHUB_TOKEN`, with `packages: write` to push
-to GHCR.
+to GHCR and `id-token: write` to sign the attestations.
+
+Every published image and chart gets a provenance attestation, stored on GitHub
+and pushed to GHCR beside it. Each image also gets an attested CycloneDX SBOM,
+generated from its lockfile (`Cargo.lock` or `web/package-lock.json`): scanning
+the image finds nothing, since it holds a static binary and bundled assets. The
+web image's SBOM therefore does not list `static-web-server`, copied from the
+image [web/Dockerfile](web/Dockerfile) names. The chart has no dependency, hence
+no SBOM. The [README](README.md#deployment) shows how to verify the
+attestations.
 
 Renovate opens the dependency updates, security fixes included, from
 [renovate.json](renovate.json); its pull requests carry the `renovate` label
