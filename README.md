@@ -42,7 +42,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and the reasoning behind i
 ### Installation
 
 ```sh
-git clone https://github.com/leroyguillaume/cinelist.git
+git clone https://github.com/therealm-tech/cinelist.git
 ```
 
 ```sh
@@ -120,9 +120,9 @@ a JWT, also set as a cookie; clients other than the browser send it as
 
 ### Deployment
 
-The application ships as two images, `ghcr.io/leroyguillaume/cinelist-api` and
-`ghcr.io/leroyguillaume/cinelist-web`, and a Helm chart published to
-`oci://ghcr.io/leroyguillaume/charts/cinelist`. The chart needs the
+The application ships as two images, `ghcr.io/therealm-tech/cinelist-api` and
+`ghcr.io/therealm-tech/cinelist-web`, and a Helm chart published to
+`oci://ghcr.io/therealm-tech/charts/cinelist`. The chart needs the
 [CloudNativePG](https://cloudnative-pg.io) operator for its database, unless
 you point it at an existing one. Its values are documented in
 [charts/cinelist/README.md](charts/cinelist/README.md).
@@ -144,7 +144,7 @@ kubectl --namespace cinelist create secret generic cinelist-jwt --from-literal=J
 ```
 
 ```sh
-helm install cinelist oci://ghcr.io/leroyguillaume/charts/cinelist --version 0.2.1 --namespace cinelist --set global.host=<hostname> --set api.admin.existingSecret.name=cinelist-admin --set api.jwt.existingSecret.name=cinelist-jwt --set httpRoute.enabled=true --set httpRoute.gateway.name=<gateway> --set httpRoute.gateway.namespace=<gateway-namespace>
+helm install cinelist oci://ghcr.io/therealm-tech/charts/cinelist --version 0.2.1 --namespace cinelist --set global.host=<hostname> --set api.admin.existingSecret.name=cinelist-admin --set api.jwt.existingSecret.name=cinelist-jwt --set httpRoute.enabled=true --set httpRoute.gateway.name=<gateway> --set httpRoute.gateway.namespace=<gateway-namespace>
 ```
 
 Releases are cut with [scripts/release.sh](scripts/release.sh), as described in
