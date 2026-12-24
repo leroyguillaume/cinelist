@@ -36,6 +36,10 @@ struct Reply {
 
 impl Client {
     async fn new(pool: PgPool) -> Self {
+        Self::with_cookie_insecure(pool, false).await
+    }
+
+    async fn with_cookie_insecure(pool: PgPool, cookie_insecure: bool) -> Self {
         bootstrap_admin(&pool, "admin", ADMIN_PASSWORD.to_owned())
             .await
             .expect("bootstrap admin");
@@ -44,7 +48,7 @@ impl Client {
             settings: Arc::new(Settings {
                 token_ttl: Duration::days(30),
                 invitation_ttl: Duration::days(7),
-                cookie_secure: true,
+                cookie_insecure,
                 jwt: JwtKeys::from_secret(JWT_SECRET),
             }),
         };
@@ -698,6 +702,36 @@ async fn signing_out_clears_the_cookie_with_the_attributes_it_was_set_with(pool:
             "cinelist_token="
         ]
     );
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn marks_the_session_cookie_secure_by_default(pool: PgPool) {
+    let mut client = Client::new(pool).await;
+
+    let reply = client.sign_in("admin", ADMIN_PASSWORD).await;
+
+    let cookie = reply.set_cookie.expect("cookie");
+    assert!(cookie.split("; ").any(|attribute| attribute == "Secure"));
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn drops_secure_from_the_session_cookie_when_cookies_are_insecure(pool: PgPool) {
+    let mut client = Client::with_cookie_insecure(pool, true).await;
+
+    let reply = client.sign_in("admin", ADMIN_PASSWORD).await;
+
+    let cookie = reply.set_cookie.expect("cookie");
+    assert!(!cookie.split("; ").any(|attribute| attribute == "Secure"));
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn drops_secure_from_the_sign_out_cookie_when_cookies_are_insecure(pool: PgPool) {
+    let mut admin = Client::with_cookie_insecure(pool, true).await.admin().await;
+
+    let reply = admin.delete("/api/v1/sessions/current").await;
+
+    let cookie = reply.set_cookie.expect("cookie");
+    assert!(!cookie.split("; ").any(|attribute| attribute == "Secure"));
 }
 
 #[derive(Clone, Default)]

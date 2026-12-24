@@ -5,5 +5,5 @@
 [env]
 DATABASE_URL = "postgres://cinelist:cinelist@localhost:5442/cinelist"
 ADMIN_PASSWORD = "admin"
-COOKIE_SECURE = "false"
+COOKIE_INSECURE = "true"
 JWT_SECRET = "c52ba116b16b4e3b9b47134601f296df088e55e681ccd0436833178e6fbeb767"

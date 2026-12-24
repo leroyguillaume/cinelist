@@ -83,8 +83,8 @@ spec:
               value: {{ $values.tokenTtlDays | quote }}
             - name: INVITATION_TTL_DAYS
               value: {{ $values.invitationTtlDays | quote }}
-            - name: COOKIE_SECURE
-              value: {{ $values.cookieSecure | quote }}
+            - name: COOKIE_INSECURE
+              value: {{ $values.cookieInsecure | quote }}
             {{- if $postgresCa }}
             - name: PGSSLMODE
               value: verify-full

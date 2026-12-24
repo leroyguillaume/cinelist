@@ -51,9 +51,9 @@ struct Cli {
     #[arg(long, env = "INVITATION_TTL_DAYS", default_value_t = 7)]
     invitation_ttl_days: i64,
 
-    /// Mark the session cookie `Secure`; disable only to serve plain HTTP locally.
-    #[arg(long, env = "COOKIE_SECURE", default_value_t = true, action = clap::ArgAction::Set)]
-    cookie_secure: bool,
+    /// Drop the `Secure` attribute of the session cookie, to serve plain HTTP.
+    #[arg(long, env = "COOKIE_INSECURE")]
+    cookie_insecure: bool,
 
     /// `tracing` filter directive (e.g. `info`, `cinelist_api=debug,tower_http=debug`).
     ///
@@ -103,7 +103,7 @@ async fn main() -> anyhow::Result<()> {
         settings: Arc::new(Settings {
             token_ttl: Duration::days(cli.token_ttl_days),
             invitation_ttl: Duration::days(cli.invitation_ttl_days),
-            cookie_secure: cli.cookie_secure,
+            cookie_insecure: cli.cookie_insecure,
             jwt: JwtKeys::from_secret(cli.jwt_secret.as_bytes()),
         }),
     };
@@ -132,7 +132,7 @@ async fn shutdown_signal() {
 
 #[cfg(test)]
 mod tests {
-    use clap::CommandFactory;
+    use clap::{CommandFactory, builder::Resettable};
 
     use super::*;
 
@@ -146,5 +146,22 @@ mod tests {
             .expect("--log-format");
 
         assert_eq!(format.get_default_values(), ["text"]);
+    }
+
+    #[test]
+    fn keeps_cookies_secure_by_default() {
+        // `.cargo/config.toml` sets `COOKIE_INSECURE` for `cargo test`.
+        let command = Cli::command().mut_args(|argument| argument.env(Resettable::Reset));
+
+        let matches = command
+            .try_get_matches_from([
+                "cinelist-api",
+                "--database-url=postgres://localhost",
+                "--admin-password=password",
+                "--jwt-secret=secret",
+            ])
+            .expect("arguments");
+
+        assert!(!matches.get_flag("cookie_insecure"));
     }
 }

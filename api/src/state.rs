@@ -14,7 +14,7 @@ pub struct Settings {
     /// Lifetime of an issued JWT; it is not extended by use.
     pub token_ttl: Duration,
     pub invitation_ttl: Duration,
-    pub cookie_secure: bool,
+    pub cookie_insecure: bool,
     pub jwt: JwtKeys,
 }
 

@@ -159,7 +159,7 @@ pub fn open_session(
     let jar = jar.add(auth::token_cookie(
         issued.token.clone(),
         settings.token_ttl,
-        settings.cookie_secure,
+        settings.cookie_insecure,
     ));
     let response = CreatedSessionResponse {
         user: CurrentUser::from(user).into(),
@@ -179,6 +179,6 @@ async fn delete_session(
     jar: CookieJar,
 ) -> (StatusCode, CookieJar) {
     info!(user_id = %user.id, "user signed out");
-    let cookie = auth::removal_cookie(state.settings.cookie_secure);
+    let cookie = auth::removal_cookie(state.settings.cookie_insecure);
     (StatusCode::NO_CONTENT, jar.remove(cookie))
 }

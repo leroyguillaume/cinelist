@@ -65,8 +65,8 @@ api:
   tokenTtlDays: 30
   # -- Days an invitation link stays valid.
   invitationTtlDays: 7
-  # -- Mark the session cookie `Secure`. Disable only when the site is served over plain HTTP.
-  cookieSecure: true
+  # -- Drop the `Secure` attribute of the session cookie. Enable only when the site is served over plain HTTP.
+  cookieInsecure: false
   admin:
     # -- Username of the administrator, created or updated at startup.
     username: admin
