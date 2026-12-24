@@ -1,0 +1,45 @@
+name: renovate
+
+on:
+  schedule:
+    - cron: "43 5 * * *"
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: Log what Renovate would do, without writing anything
+        type: boolean
+        default: false
+      logLevel:
+        description: Log level
+        type: choice
+        default: info
+        options:
+          - debug
+          - info
+          - warn
+          - error
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  renovate:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: run Renovate
+        uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a  # v48.0.4
+        with:
+          # Not GITHUB_TOKEN: a pull request it opens triggers no workflow.
+          token: ${{ secrets.RENOVATE_TOKEN }}
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_DRY_RUN: ${{ inputs.dryRun && 'full' || '' }}
+          # Without it Renovate refuses to run `mise lock`, and neither
+          # mise.toml nor mise.lock ever moves.
+          RENOVATE_ALLOWED_UNSAFE_EXECUTIONS: mise
+          LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
