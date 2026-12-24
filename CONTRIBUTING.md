@@ -149,6 +149,7 @@ satisfy carries its reason.
 | [build](.github/workflows/build.yaml) | image build and vulnerability scan | `docker build -f api/Dockerfile .`, `docker build -f web/Dockerfile .` |
 | [security](.github/workflows/security.yaml) | vulnerability scan of the code and the latest images; its nightly run can fail with no change of yours | `trivy fs .` |
 | [scorecard](.github/workflows/scorecard.yaml) | OpenSSF Scorecard grade of the supply-chain practices, behind the README badge | — |
+| [renovate](.github/workflows/renovate.yaml) | dependency updates, daily | — (run it from the Actions tab with `dryRun`) |
 | [release](.github/workflows/release.yaml) | image publish and GitHub release, from a `v*` tag | — |
 | [chart](.github/workflows/chart.yaml) | chart publish, from a `chart-*` tag | `helm package charts/cinelist` |
 
@@ -161,9 +162,12 @@ fixed like any other finding. Fixable high and critical vulnerabilities fail
 jobs use only the workflow's own `GITHUB_TOKEN`, with `packages: write` to push
 to GHCR.
 
-Dependabot keeps the actions, crates, npm packages and images up to date
-([.github/dependabot.yaml](.github/dependabot.yaml)); its pull requests are
-reviewed and merged by hand.
+Renovate opens the dependency updates, security fixes included, from
+[renovate.json](renovate.json); its pull requests carry the `renovate` label
+and are read and merged by hand. It needs a `RENOVATE_TOKEN` secret, because a
+pull request opened with `GITHUB_TOKEN` triggers no workflow. After changing
+`renovate.json` or a file it reads, run the workflow with `dryRun` and
+`logLevel: debug`: the log is the only place that lists the pins it skipped.
 
 ## Submitting a change
 

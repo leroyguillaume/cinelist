@@ -1,0 +1,115 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "customManagers:dockerfileVersions"],
+  "timezone": "Europe/Paris",
+  "semanticCommits": "disabled",
+  "dependencyDashboard": { "enabled": false },
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 0,
+  "rangeStrategy": "pin",
+  "addLabels": ["renovate", "dependencies"],
+  "vulnerabilityAlerts": { "labels": ["security"] },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["on monday"],
+    "commitMessagePrefix": "deps:",
+    "commitMessageAction": "refresh the lock files"
+  },
+  "ignorePaths": ["**/node_modules/**", ".mise/locks/**"],
+  "pre-commit": { "enabled": true },
+  "customManagers": [
+    {
+      "description": "Skill sources in pollen.yaml, e.g. `repo: https://github.com/<owner>/<repo>` followed by `revision: <sha> # main`",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)pollen\\.ya?ml$/"],
+      "matchStrings": [
+        "repo: (?<depName>https://\\S+)\\s+revision: (?<currentDigest>[0-9a-f]{40})\\s+#\\s+(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "git-refs"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Subject line `deps: bump <dep> to <version>`. Set here rather than at the top level because manager defaults win over top-level commitMessage* keys",
+      "matchPackageNames": ["*"],
+      "commitMessagePrefix": "deps:",
+      "commitMessageAction": "bump",
+      "commitMessageTopic": "{{depName}}"
+    },
+    {
+      "description": "Minor and patch bumps of the actions land as one PR; each major gets its own",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "github-actions minor and patch"
+    },
+    {
+      "description": "Minor and patch bumps of the crates land as one PR; each major gets its own",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "cargo minor and patch"
+    },
+    {
+      "description": "Minor and patch bumps of the npm packages land as one PR; each major gets its own",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm minor and patch"
+    },
+    {
+      "description": "Minor and patch bumps of the dev tools and hooks land as one PR; each major gets its own",
+      "matchManagers": ["mise", "pre-commit"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "dev tools minor and patch"
+    },
+    {
+      "description": "Minor, patch and digest bumps of the images land as one PR, whether a Dockerfile, docker-compose or a workflow service names them; each major gets its own",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "docker minor and patch"
+    },
+    {
+      "description": "aide's traits only match the axum, axum-extra and schemars it is built against: bumped one at a time, each PR fails to build",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["aide", "axum", "axum-extra", "schemars"],
+      "groupName": "aide"
+    },
+    {
+      "description": "react-i18next peers on a single i18next major: bumped one at a time, each PR fails to resolve",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["i18next", "react-i18next"],
+      "groupName": "i18next"
+    },
+    {
+      "description": "mise.toml and api/Dockerfile stay on one Rust",
+      "matchDepNames": ["rust"],
+      "groupName": "rust"
+    },
+    {
+      "description": "mise bumps Rust only to a version the official rust image ships",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["rust"],
+      "overrideDatasource": "docker",
+      "overridePackageName": "rust",
+      "versioning": "docker"
+    },
+    {
+      "description": "mise.toml and web/Dockerfile stay on one Node.js",
+      "matchDepNames": ["node"],
+      "groupName": "node"
+    },
+    {
+      "description": "mise bumps Node.js only to a version the official node image ships",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["node"],
+      "overrideDatasource": "docker",
+      "overridePackageName": "node",
+      "versioning": "node"
+    },
+    {
+      "description": "`rangeStrategy: pin` turns every range into an exact version: one PR, whatever group the package belongs to",
+      "matchUpdateTypes": ["pin"],
+      "groupName": "dependencies",
+      "groupSlug": "pin-dependencies",
+      "commitMessageAction": "pin"
+    }
+  ]
+}
