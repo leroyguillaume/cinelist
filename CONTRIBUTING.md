@@ -39,6 +39,8 @@ below is up. `task --list` shows the other commands.
 
 ## Running the tests
 
+A new behaviour comes with a test, and a fix with a test that failed before it.
+
 ### API
 
 The Rust tests need the `docker-compose` database; `.cargo/config.toml`
@@ -96,7 +98,17 @@ task build:web
 npm --prefix web run preview
 ```
 
-A new behaviour comes with a test, and a fix with a test that failed before it.
+### Coverage
+
+With the database up, both suites run again with their coverage measured:
+
+```sh
+task coverage
+```
+
+The summary is printed, and the HTML reports land in `target/llvm-cov/html/`
+for the API and `web/coverage/` for the front. `task coverage:api` and
+`task coverage:web` measure one of them.
 
 ## Pre-commit hooks
 
@@ -133,6 +145,7 @@ satisfy carries its reason.
 | Workflow | Purpose | Reproduce locally |
 | --- | --- | --- |
 | [quality](.github/workflows/quality.yaml) | lint and test gate | `task lint`, `task test`, `task build:web` |
+| [coverage](.github/workflows/coverage.yaml) | test coverage report, on the run's page with the HTML reports to download | `task coverage` |
 | [build](.github/workflows/build.yaml) | image build and vulnerability scan | `docker build -f api/Dockerfile .`, `docker build -f web/Dockerfile .` |
 | [security](.github/workflows/security.yaml) | vulnerability scan of the code and the latest images; its nightly run can fail with no change of yours | `trivy fs .` |
 | [scorecard](.github/workflows/scorecard.yaml) | OpenSSF Scorecard grade of the supply-chain practices, behind the README badge | — |
@@ -140,12 +153,13 @@ satisfy carries its reason.
 | [chart](.github/workflows/chart.yaml) | chart publish, from a `chart-*` tag | `helm package charts/cinelist` |
 
 `quality` and `security` must be green to merge; `build` only runs when its
-inputs change, so it is not a required check. CodeQL also analyses every pull
-request, through GitHub's default setup rather than a workflow file; it is not
-required either, but its alerts are fixed like any other finding. Fixable high and critical
-vulnerabilities fail `build` and `security`; the rest is reported without
-blocking. The publishing jobs use only the workflow's own `GITHUB_TOKEN`,
-with `packages: write` to push to GHCR.
+inputs change, so it is not a required check, and `coverage` reports without
+gating. CodeQL also analyses every pull request, through GitHub's default setup
+rather than a workflow file; it is not required either, but its alerts are
+fixed like any other finding. Fixable high and critical vulnerabilities fail
+`build` and `security`; the rest is reported without blocking. The publishing
+jobs use only the workflow's own `GITHUB_TOKEN`, with `packages: write` to push
+to GHCR.
 
 Dependabot keeps the actions, crates, npm packages and images up to date
 ([.github/dependabot.yaml](.github/dependabot.yaml)); its pull requests are

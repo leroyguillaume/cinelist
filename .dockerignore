@@ -6,6 +6,7 @@
 **/target
 web/node_modules
 web/dist
+web/coverage
 charts
 docs
 *.md
