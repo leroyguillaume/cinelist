@@ -63,7 +63,7 @@ pub async fn hash_password(password: String) -> AppResult<String> {
     .expect("password hashing task panicked")
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub enum PasswordCheck {
     Rejected,
     Accepted {
@@ -276,7 +276,7 @@ mod tests {
 
         let check = verify_password("battery staple".to_owned(), hash).await;
 
-        assert_eq!(check, PasswordCheck::Rejected);
+        assert!(check == PasswordCheck::Rejected);
     }
 
     #[tokio::test]
@@ -285,7 +285,7 @@ mod tests {
 
         let check = verify_password(PASSWORD.to_owned(), hash).await;
 
-        assert_eq!(check, PasswordCheck::Accepted { rehashed: None });
+        assert!(check == PasswordCheck::Accepted { rehashed: None });
     }
 
     #[tokio::test]
@@ -298,7 +298,7 @@ mod tests {
             rehashed: Some(rehashed),
         } = check
         else {
-            panic!("not rehashed: {check:?}");
+            panic!("not rehashed");
         };
         assert!(!is_outdated(&rehashed));
     }
