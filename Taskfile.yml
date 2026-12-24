@@ -13,8 +13,9 @@ tasks:
     silent: true
 
   setup:
-    desc: Install the web dependencies and the git hooks
+    desc: Deploy the agent skills, install the web dependencies and the git hooks
     cmds:
+      - task: skills
       - task: setup:web
       - pre-commit install
 
@@ -27,6 +28,16 @@ tasks:
       - web/node_modules/.package-lock.json
     cmds:
       - npm ci --prefix web
+
+  skills:
+    desc: Deploy the agent skills pollen.yaml declares
+    sources:
+      - pollen.yaml
+    generates:
+      - .claude/skills/.pollen.json
+      - .agents/skills/.pollen.json
+    cmds:
+      - pollen update
 
   db:
     desc: Start the development database and wait until it is ready

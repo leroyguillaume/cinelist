@@ -16,5 +16,8 @@ mise.toml
 mise.lock
 .mise
 .task
+.claude
+.agents
+pollen.yaml
 Taskfile.yml
 .pre-commit-config.yaml

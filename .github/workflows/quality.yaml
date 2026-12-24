@@ -34,7 +34,7 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: install the project dependencies
-        run: task setup
+        run: task setup:web
       - name: run pre-commit
         run: task lint
 
