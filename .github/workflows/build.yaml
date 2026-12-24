@@ -58,9 +58,9 @@ jobs:
           - web
         platform:
           - arch: amd64
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
           - arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-26.04-arm
     runs-on: ${{ matrix.platform.runner }}
     permissions:
       contents: read
@@ -86,9 +86,9 @@ jobs:
           - web
         platform:
           - arch: amd64
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
           - arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-26.04-arm
     runs-on: ${{ matrix.platform.runner }}
     permissions:
       contents: read
@@ -113,6 +113,7 @@ jobs:
         id: image
         uses: $/.github/actions/build-image
         with:
+          restore-cache: "false"
           image: ${{ matrix.image }}
           arch: ${{ matrix.platform.arch }}
       - name: log in to GHCR
@@ -130,7 +131,6 @@ jobs:
           platforms: linux/${{ matrix.platform.arch }}
           labels: ${{ steps.image.outputs.labels }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.platform.arch }}
       - name: record the digest
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
@@ -151,7 +151,7 @@ jobs:
         image:
           - api
           - web
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: write
