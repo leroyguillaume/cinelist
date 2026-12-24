@@ -13,13 +13,16 @@ use std::sync::Arc;
 
 use aide::{
     axum::ApiRouter,
-    openapi::{ApiKeyLocation, OpenApi, SecurityScheme, Tag},
-    transform::TransformOpenApi,
+    openapi::{
+        ApiKeyLocation, Header, HeaderStyle, OpenApi, ParameterSchemaOrContent, ReferenceOr,
+        SchemaObject, SecurityScheme, Tag,
+    },
+    transform::{TransformOpenApi, TransformOperation},
 };
 use axum::{
     Extension, Json, Router,
-    extract::State,
-    http::StatusCode,
+    extract::{MatchedPath, Request, State},
+    http::{HeaderName, StatusCode, header},
     response::{Html, IntoResponse},
     routing::get,
 };
@@ -27,7 +30,7 @@ use indexmap::IndexMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tower_http::trace::TraceLayer;
-use tracing::warn;
+use tracing::{Span, debug_span, warn};
 use validator::{Validate, ValidationError};
 
 use crate::{
@@ -78,15 +81,34 @@ pub fn router(state: AppState) -> Router {
         .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
         .route("/readyz", get(readyz))
         .layer(Extension(Arc::new(openapi)))
-        .layer(TraceLayer::new_for_http())
+        .layer(TraceLayer::new_for_http().make_span_with(request_span))
         .with_state(state)
+}
+
+/// Replaces the default span, which records the URL: an invitation's holds its
+/// token. The target is the default's, so `tower_http=debug` turns it on too.
+fn request_span(request: &Request) -> Span {
+    let route = request
+        .extensions()
+        .get::<MatchedPath>()
+        .map(MatchedPath::as_str);
+    debug_span!(
+        target: "tower_http::trace::make_span",
+        "request",
+        method = %request.method(),
+        route,
+        version = ?request.version(),
+    )
 }
 
 fn describe(api: TransformOpenApi<'_>) -> TransformOpenApi<'_> {
     let api = api
         .title("CineList API")
         .description(
-            "Keeps film lists and runs the elimination rounds that pick what to watch next.",
+            "Keeps film lists and runs the elimination rounds that pick what to watch next.\n\n\
+             Responses may gain fields within a version of the API: clients must ignore the ones they \
+             do not know. Deleting something that is already gone succeeds, so a deletion can be \
+             retried safely.",
         )
         .security_scheme(
             BEARER_SCHEME,
@@ -133,6 +155,46 @@ async fn readyz(State(state): State<AppState>) -> StatusCode {
             StatusCode::SERVICE_UNAVAILABLE
         }
     }
+}
+
+/// A `201` whose `Location` is the URL of what was created.
+pub type Created<T> = (StatusCode, [(HeaderName, String); 1], Json<T>);
+
+pub fn created<T>(location: String, body: T) -> Created<T> {
+    (
+        StatusCode::CREATED,
+        [(header::LOCATION, location)],
+        Json(body),
+    )
+}
+
+/// Documents a [`Created`], which `aide` cannot infer from the handler.
+pub fn describe_created<T: JsonSchema + Serialize>(
+    operation: TransformOperation<'_>,
+) -> TransformOperation<'_> {
+    operation.response_with::<201, Json<T>, _>(|mut response| {
+        response.inner().headers.insert(
+            "Location".to_owned(),
+            ReferenceOr::Item(Header {
+                description: Some("URL of what was created.".to_owned()),
+                style: HeaderStyle::Simple,
+                required: true,
+                deprecated: None,
+                format: ParameterSchemaOrContent::Schema(SchemaObject {
+                    json_schema: schemars::json_schema!({
+                        "type": "string",
+                        "format": "uri-reference",
+                    }),
+                    external_docs: None,
+                    example: None,
+                }),
+                example: None,
+                examples: IndexMap::default(),
+                extensions: IndexMap::default(),
+            }),
+        );
+        response
+    })
 }
 
 #[derive(Deserialize, JsonSchema, Validate)]

@@ -10,11 +10,11 @@ use axum::{
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use tracing::info;
+use tracing::{debug, info};
 use uuid::Uuid;
 use validator::Validate;
 
-use super::{PageQuery, PageResponse};
+use super::{Created, PageQuery, PageResponse, created, describe_created};
 use crate::{
     auth::{Admin, Token},
     db::{self, users::UserSummaryRow},
@@ -33,7 +33,7 @@ pub fn routes() -> ApiRouter<AppState> {
                         .id("createUser")
                         .summary("Create a user")
                         .description("Returns the token of the invitation the new user activates their account with.")
-                        .response::<201, Json<CreatedUserResponse>>()
+                        .with(describe_created::<CreatedUserResponse>)
                 },
             ),
         )
@@ -56,7 +56,7 @@ pub fn routes() -> ApiRouter<AppState> {
                         "Replaces any pending invitation of the user. Accepting it sets a new password, \
                          which is how a forgotten password is reset.",
                     )
-                    .response::<201, Json<InvitationTokenResponse>>()
+                    .with(describe_created::<InvitationTokenResponse>)
             }),
         )
 }
@@ -165,7 +165,7 @@ async fn create_user(
     State(state): State<AppState>,
     Admin(admin): Admin,
     Json(request): Json<CreateUserRequest>,
-) -> AppResult<(StatusCode, Json<CreatedUserResponse>)> {
+) -> AppResult<Created<CreatedUserResponse>> {
     request.validate()?;
     let id = Uuid::new_v4();
     let mut tx = state.pool.begin().await?;
@@ -183,9 +183,9 @@ async fn create_user(
         invitation_expires_at: Some(invitation.expires_at),
         list_count: 0,
     };
-    Ok((
-        StatusCode::CREATED,
-        Json(CreatedUserResponse { user, invitation }),
+    Ok(created(
+        format!("/api/v1/users/{id}"),
+        CreatedUserResponse { user, invitation },
     ))
 }
 
@@ -194,9 +194,10 @@ async fn delete_user(
     Admin(admin): Admin,
     Path(path): Path<UserPath>,
 ) -> AppResult<StatusCode> {
-    let user = db::users::find(&state.pool, path.user_id)
-        .await?
-        .ok_or_else(AppError::not_found)?;
+    let Some(user) = db::users::find(&state.pool, path.user_id).await? else {
+        debug!(admin_id = %admin.id, user_id = %path.user_id, "no such user to delete");
+        return Ok(StatusCode::NO_CONTENT);
+    };
     if user.is_admin {
         return Err(AppError::conflict(ErrorCode::AdminManaged));
     }
@@ -209,7 +210,7 @@ async fn create_invitation(
     State(state): State<AppState>,
     Admin(admin): Admin,
     Path(path): Path<UserPath>,
-) -> AppResult<(StatusCode, Json<InvitationTokenResponse>)> {
+) -> AppResult<Created<InvitationTokenResponse>> {
     let user = db::users::find(&state.pool, path.user_id)
         .await?
         .ok_or_else(AppError::not_found)?;
@@ -220,7 +221,10 @@ async fn create_invitation(
     let invitation = issue_invitation(&state, &mut tx, user.id).await?;
     tx.commit().await?;
     info!(admin_id = %admin.id, user_id = %user.id, "invitation issued");
-    Ok((StatusCode::CREATED, Json(invitation)))
+    Ok(created(
+        format!("/api/v1/invitations/{}", invitation.token),
+        invitation,
+    ))
 }
 
 async fn issue_invitation(

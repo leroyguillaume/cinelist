@@ -1,5 +1,9 @@
-use std::sync::Arc;
+use std::{
+    io::Write,
+    sync::{Arc, Mutex},
+};
 
+use argon2::{Argon2, Params, PasswordHasher};
 use axum::{
     Router,
     body::Body,
@@ -11,6 +15,8 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
+use tracing_subscriber::EnvFilter;
+use uuid::Uuid;
 
 const ADMIN_PASSWORD: &str = "admin-password";
 const JWT_SECRET: &[u8] = b"integration-tests-jwt-secret-0123456789";
@@ -23,6 +29,7 @@ struct Client {
 
 struct Reply {
     status: StatusCode,
+    location: Option<String>,
     body: Value,
 }
 
@@ -81,6 +88,10 @@ impl Client {
             self.cookie = Some(pair.to_owned());
         }
         let status = response.status();
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .map(|location| location.to_str().expect("location").to_owned());
         let bytes = response
             .into_body()
             .collect()
@@ -93,7 +104,11 @@ impl Client {
             serde_json::from_slice(&bytes)
                 .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into()))
         };
-        Reply { status, body }
+        Reply {
+            status,
+            location,
+            body,
+        }
     }
 
     async fn get(&mut self, uri: &str) -> Reply {
@@ -147,6 +162,24 @@ impl Client {
             .await;
         assert_eq!(accepted.status, StatusCode::OK, "{:?}", accepted.body);
         user
+    }
+
+    async fn admin(&self) -> Self {
+        let mut admin = self.anonymous();
+        admin.sign_in("admin", ADMIN_PASSWORD).await;
+        admin
+    }
+
+    async fn start_selection(&mut self, list: &Value) -> Value {
+        let uri = format!("/api/v1/lists/{}/selections", id(list));
+        let reply = self.post(&uri, json!({})).await;
+        assert_eq!(reply.status, StatusCode::CREATED, "{:?}", reply.body);
+        reply.body
+    }
+
+    async fn eliminate(&mut self, selection: &Value, film_id: &str) -> Reply {
+        let uri = format!("/api/v1/selections/{}/eliminations", id(selection));
+        self.post(&uri, json!({ "filmId": film_id })).await
     }
 
     async fn create_list(&mut self, participants: &[&str], films: &[&str]) -> Value {
@@ -641,4 +674,332 @@ async fn a_deleted_user_token_is_rejected(pool: PgPool) {
         camille.get("/api/v1/lists").await.status,
         StatusCode::UNAUTHORIZED
     );
+}
+
+#[derive(Clone, Default)]
+struct LogBuffer(Arc<Mutex<Vec<u8>>>);
+
+impl LogBuffer {
+    fn text(&self) -> String {
+        String::from_utf8(self.0.lock().expect("lock").clone()).expect("UTF-8 logs")
+    }
+}
+
+impl Write for LogBuffer {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("lock").write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn logs_the_route_of_an_invitation_without_its_token(pool: PgPool) {
+    let mut client = Client::new(pool).await;
+    let logs = LogBuffer::default();
+    let writer = logs.clone();
+    let _guard = tracing::subscriber::set_default(
+        tracing_subscriber::fmt()
+            .with_env_filter(EnvFilter::new("debug"))
+            .with_ansi(false)
+            .with_writer(move || writer.clone())
+            .finish(),
+    );
+
+    client.get("/api/v1/invitations/s3cr3t-t0ken").await;
+
+    let logs = logs.text();
+    assert!(logs.contains("/api/v1/invitations/{token}"), "{logs}");
+    assert!(!logs.contains("s3cr3t-t0ken"), "{logs}");
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn signing_in_upgrades_an_outdated_password_hash(pool: PgPool) {
+    let client = Client::new(pool.clone()).await;
+    let mut camille = client.user("camille").await;
+    let outdated = Argon2::from(Params::new(Params::MIN_M_COST, 1, 1, None).expect("params"))
+        .hash_password(b"correct horse")
+        .expect("hash")
+        .to_string();
+    sqlx::query("UPDATE users SET password_hash = $1 WHERE username = 'camille'")
+        .bind(&outdated)
+        .execute(&pool)
+        .await
+        .expect("outdated hash");
+
+    let reply = camille.sign_in("camille", "correct horse").await;
+
+    let stored: String =
+        sqlx::query_scalar("SELECT password_hash FROM users WHERE username = 'camille'")
+            .fetch_one(&pool)
+            .await
+            .expect("stored hash");
+    assert_eq!(reply.status, StatusCode::CREATED);
+    assert!(
+        stored.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"),
+        "{stored}"
+    );
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn deleting_something_that_does_not_exist_succeeds(pool: PgPool) {
+    let mut admin = Client::new(pool).await.admin().await;
+    let unknown = Uuid::new_v4();
+    let uris = [
+        format!("/api/v1/lists/{unknown}"),
+        format!("/api/v1/films/{unknown}"),
+        format!("/api/v1/participants/{unknown}"),
+        format!("/api/v1/users/{unknown}"),
+        format!("/api/v1/selections/{unknown}"),
+        format!("/api/v1/selections/{unknown}/eliminations/{unknown}"),
+    ];
+
+    for uri in uris {
+        let reply = admin.delete(&uri).await;
+
+        assert_eq!(reply.status, StatusCode::NO_CONTENT, "{uri}");
+    }
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn removing_a_film_again_succeeds_when_a_single_one_is_left(pool: PgPool) {
+    let mut alex = Client::new(pool).await.user("alex").await;
+    let list = alex.create_list(&["Alex"], &["Heat", "Drive"]).await;
+    let uri = format!("/api/v1/films/{}", film_id(&list, "Heat"));
+    alex.delete(&uri).await;
+
+    let again = alex.delete(&uri).await;
+
+    assert_eq!(again.status, StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn cancelling_a_selection_again_succeeds(pool: PgPool) {
+    let mut alex = Client::new(pool).await.user("alex").await;
+    let list = alex.create_list(&["Alex"], &["Heat", "Drive"]).await;
+    let selection = alex.start_selection(&list).await;
+    let uri = format!("/api/v1/selections/{}", id(&selection));
+    alex.delete(&uri).await;
+
+    let again = alex.delete(&uri).await;
+
+    assert_eq!(again.status, StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn undoing_an_elimination_again_succeeds_after_the_first_verdict(pool: PgPool) {
+    let mut alex = Client::new(pool).await.user("alex").await;
+    let list = alex.create_list(&["Alex"], &["Heat", "Drive"]).await;
+    let selection = alex.start_selection(&list).await;
+    let undone = alex.eliminate(&selection, &film_id(&list, "Heat")).await;
+    let uri = undone.location.expect("location");
+    alex.delete(&uri).await;
+    alex.eliminate(&selection, &film_id(&list, "Heat")).await;
+    alex.post(
+        &format!("/api/v1/selections/{}/verdicts", id(&selection)),
+        json!({ "filmId": film_id(&list, "Drive"), "outcome": "watched" }),
+    )
+    .await;
+
+    let again = alex.delete(&uri).await;
+
+    assert_eq!(again.status, StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn refuses_to_undo_an_elimination_that_is_not_the_latest(pool: PgPool) {
+    let mut alex = Client::new(pool).await.user("alex").await;
+    let list = alex
+        .create_list(&["Alex"], &["Heat", "Drive", "Alien"])
+        .await;
+    let selection = alex.start_selection(&list).await;
+    let first = alex.eliminate(&selection, &film_id(&list, "Heat")).await;
+    alex.eliminate(&selection, &film_id(&list, "Drive")).await;
+
+    let reply = alex.delete(&first.location.expect("location")).await;
+
+    assert_eq!(reply.status, StatusCode::CONFLICT);
+    assert_eq!(reply.body["code"], "not_latest_elimination");
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn refuses_to_cancel_a_completed_selection(pool: PgPool) {
+    let mut alex = Client::new(pool).await.user("alex").await;
+    let list = alex.create_list(&["Alex"], &["Heat", "Drive"]).await;
+    let selection = alex.start_selection(&list).await;
+    alex.eliminate(&selection, &film_id(&list, "Heat")).await;
+    let uri = format!("/api/v1/selections/{}", id(&selection));
+    alex.post(
+        &format!("{uri}/verdicts"),
+        json!({ "filmId": film_id(&list, "Drive"), "outcome": "watched" }),
+    )
+    .await;
+
+    let reply = alex.delete(&uri).await;
+
+    assert_eq!(reply.status, StatusCode::CONFLICT);
+    assert_eq!(reply.body["code"], "verdict_started");
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn deleting_the_list_of_someone_else_leaves_it_alone(pool: PgPool) {
+    let client = Client::new(pool).await;
+    let mut alex = client.user("alex").await;
+    let mut camille = client.user("camille").await;
+    let list = alex.create_list(&["Alex"], &["Heat"]).await;
+    let uri = format!("/api/v1/lists/{}", id(&list));
+
+    let reply = camille.delete(&uri).await;
+
+    assert_eq!(reply.status, StatusCode::NO_CONTENT);
+    assert_eq!(alex.get(&uri).await.status, StatusCode::OK);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn documents_the_location_of_everything_it_creates(pool: PgPool) {
+    let mut client = Client::new(pool).await;
+
+    let openapi = client.get("/api/openapi.json").await;
+
+    let created: Vec<(&String, &Value)> = openapi.body["paths"]
+        .as_object()
+        .expect("paths")
+        .iter()
+        .map(|(path, item)| (path, &item["post"]["responses"]["201"]))
+        .filter(|(_, response)| response.is_object())
+        .collect();
+    assert_eq!(created.len(), 9);
+    for (path, response) in created {
+        assert!(response["headers"]["Location"].is_object(), "{path}");
+    }
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn locates_a_new_session(pool: PgPool) {
+    let mut client = Client::new(pool).await;
+
+    let reply = client.sign_in("admin", ADMIN_PASSWORD).await;
+
+    assert_eq!(reply.location.as_deref(), Some("/api/v1/sessions/current"));
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn locates_a_new_user(pool: PgPool) {
+    let mut admin = Client::new(pool).await.admin().await;
+
+    let reply = admin
+        .post("/api/v1/users", json!({ "username": "camille" }))
+        .await;
+
+    let user_id = id(&reply.body["user"]);
+    assert_eq!(reply.location, Some(format!("/api/v1/users/{user_id}")));
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn locates_a_new_invitation(pool: PgPool) {
+    let mut admin = Client::new(pool).await.admin().await;
+    let user = admin
+        .post("/api/v1/users", json!({ "username": "camille" }))
+        .await;
+    let uri = format!("{}/invitations", user.location.expect("location"));
+
+    let reply = admin.post(&uri, json!({})).await;
+
+    let token = reply.body["token"].as_str().expect("token");
+    assert_eq!(reply.location, Some(format!("/api/v1/invitations/{token}")));
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn locates_a_new_list(pool: PgPool) {
+    let mut alex = Client::new(pool).await.user("alex").await;
+
+    let reply = alex
+        .post(
+            "/api/v1/lists",
+            json!({ "name": "Ciné", "participants": ["Alex"], "films": ["Heat"] }),
+        )
+        .await;
+
+    let list_id = id(&reply.body);
+    assert_eq!(reply.location, Some(format!("/api/v1/lists/{list_id}")));
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn locates_a_new_film(pool: PgPool) {
+    let mut alex = Client::new(pool).await.user("alex").await;
+    let list = alex.create_list(&["Alex"], &["Heat"]).await;
+    let uri = format!("/api/v1/lists/{}/films", id(&list));
+
+    let reply = alex.post(&uri, json!({ "title": "Alien" })).await;
+
+    let film_id = id(&reply.body);
+    assert_eq!(reply.location, Some(format!("/api/v1/films/{film_id}")));
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn locates_a_new_participant(pool: PgPool) {
+    let mut alex = Client::new(pool).await.user("alex").await;
+    let list = alex.create_list(&["Alex"], &["Heat"]).await;
+    let uri = format!("/api/v1/lists/{}/participants", id(&list));
+
+    let reply = alex.post(&uri, json!({ "name": "Sam" })).await;
+
+    let participant_id = id(&reply.body);
+    assert_eq!(
+        reply.location,
+        Some(format!("/api/v1/participants/{participant_id}"))
+    );
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn locates_a_new_selection(pool: PgPool) {
+    let mut alex = Client::new(pool).await.user("alex").await;
+    let list = alex.create_list(&["Alex"], &["Heat", "Drive"]).await;
+    let uri = format!("/api/v1/lists/{}/selections", id(&list));
+
+    let reply = alex.post(&uri, json!({})).await;
+
+    let selection_id = id(&reply.body);
+    assert_eq!(
+        reply.location,
+        Some(format!("/api/v1/selections/{selection_id}"))
+    );
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn locates_a_new_elimination(pool: PgPool) {
+    let mut alex = Client::new(pool).await.user("alex").await;
+    let list = alex.create_list(&["Alex"], &["Heat", "Drive"]).await;
+    let selection = alex.start_selection(&list).await;
+
+    let reply = alex.eliminate(&selection, &film_id(&list, "Heat")).await;
+
+    let elimination_id = id(&reply.body["eliminations"][0]);
+    assert_eq!(
+        reply.location,
+        Some(format!(
+            "/api/v1/selections/{}/eliminations/{elimination_id}",
+            id(&selection)
+        ))
+    );
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn locates_a_new_verdict_in_its_selection(pool: PgPool) {
+    let mut alex = Client::new(pool).await.user("alex").await;
+    let list = alex.create_list(&["Alex"], &["Heat", "Drive"]).await;
+    let selection = alex.start_selection(&list).await;
+    alex.eliminate(&selection, &film_id(&list, "Heat")).await;
+    let uri = format!("/api/v1/selections/{}", id(&selection));
+
+    let reply = alex
+        .post(
+            &format!("{uri}/verdicts"),
+            json!({ "filmId": film_id(&list, "Drive"), "outcome": "watched" }),
+        )
+        .await;
+
+    assert_eq!(reply.location, Some(uri));
 }

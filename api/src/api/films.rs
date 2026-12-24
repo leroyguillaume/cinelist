@@ -10,11 +10,14 @@ use axum::{
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use tracing::info;
+use tracing::{debug, info};
 use uuid::Uuid;
 use validator::{Validate, ValidationError};
 
-use super::lists::{self, ListPath};
+use super::{
+    Created, created, describe_created,
+    lists::{self, ListPath},
+};
 use crate::{
     auth::CurrentUser,
     db::{self, films::FilmRow},
@@ -36,7 +39,7 @@ pub fn routes() -> ApiRouter<AppState> {
                 op.tag("Films")
                     .id("createFilm")
                     .summary("Add a film")
-                    .response::<201, Json<FilmResponse>>()
+                    .with(describe_created::<FilmResponse>)
             }),
         )
         .api_route(
@@ -152,7 +155,7 @@ async fn create_film(
     user: CurrentUser,
     Path(path): Path<ListPath>,
     Json(request): Json<CreateFilmRequest>,
-) -> AppResult<(StatusCode, Json<FilmResponse>)> {
+) -> AppResult<Created<FilmResponse>> {
     request.validate()?;
     let mut tx = state.pool.begin().await?;
     let snapshot = lists::lock(&mut tx, path.list_id, &user).await?;
@@ -167,7 +170,7 @@ async fn create_film(
         .ok_or_else(AppError::not_found)?;
     tx.commit().await?;
     info!(user_id = %user.id, list_id = %snapshot.list.id, film_id = %id, "film added");
-    Ok((StatusCode::CREATED, Json((&film).into())))
+    Ok(created(format!("/api/v1/films/{id}"), (&film).into()))
 }
 
 async fn rename_film(
@@ -194,11 +197,21 @@ async fn delete_film(
     user: CurrentUser,
     Path(path): Path<FilmPath>,
 ) -> AppResult<StatusCode> {
-    let list_id = db::films::list_id_for_owner(&state.pool, path.film_id, user.id)
-        .await?
-        .ok_or_else(AppError::not_found)?;
+    let already_gone = || {
+        debug!(user_id = %user.id, film_id = %path.film_id, "no such film to remove");
+        Ok(StatusCode::NO_CONTENT)
+    };
+    let Some(list_id) = db::films::list_id_for_owner(&state.pool, path.film_id, user.id).await?
+    else {
+        return already_gone();
+    };
     let mut tx = state.pool.begin().await?;
-    let snapshot = lists::lock(&mut tx, list_id, &user).await?;
+    let Some(snapshot) = lists::try_lock(&mut tx, list_id, &user).await? else {
+        return already_gone();
+    };
+    if !snapshot.films.iter().any(|film| film.id == path.film_id) {
+        return already_gone();
+    }
     lists::ensure_idle(&snapshot)?;
     if snapshot.films.len() <= 1 {
         return Err(AppError::conflict(ErrorCode::LastFilm));

@@ -57,7 +57,9 @@ spec:
             - name: BIND_ADDR
               value: "0.0.0.0:8080"
             - name: LOG_FILTER
-              value: {{ $values.logFilter | quote }}
+              value: {{ $values.logging.filter | quote }}
+            - name: LOG_FORMAT
+              value: {{ $values.logging.format | quote }}
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

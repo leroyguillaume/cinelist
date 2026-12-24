@@ -15,7 +15,7 @@ use tracing::{debug, info};
 use uuid::Uuid;
 
 use super::{
-    PageQuery, PageResponse,
+    Created, PageQuery, PageResponse, created, describe_created,
     lists::{self, ListPath},
     participants::ParticipantResponse,
 };
@@ -51,7 +51,7 @@ pub fn routes() -> ApiRouter<AppState> {
                          everyone plays as many turns. The participant after the previous selection's \
                          opener plays first.",
                     )
-                    .response::<201, Json<SelectionResponse>>()
+                    .with(describe_created::<SelectionResponse>)
             }),
         )
         .api_route(
@@ -72,7 +72,7 @@ pub fn routes() -> ApiRouter<AppState> {
                     .id("createElimination")
                     .summary("Eliminate a film")
                     .description("Played on behalf of the participant whose turn it is. Returns the updated selection.")
-                    .response::<201, Json<SelectionResponse>>()
+                    .with(describe_created::<SelectionResponse>)
             }),
         )
         .api_route(
@@ -93,9 +93,10 @@ pub fn routes() -> ApiRouter<AppState> {
                     .summary("Say whether the chosen film was watched")
                     .description(
                         "A watched film leaves the list. An abandoned one stays, and the film eliminated last \
-                         becomes the candidate. Returns the updated selection.",
+                         becomes the candidate. Returns the updated selection, which is also where `Location` \
+                         points: a verdict has no URL of its own.",
                     )
-                    .response::<201, Json<SelectionResponse>>()
+                    .with(describe_created::<SelectionResponse>)
             }),
         )
 }
@@ -295,30 +296,29 @@ impl SelectionResponse {
     }
 }
 
-/// Locks the list holding `selection_id` and returns it with that selection,
-/// which must be the one running.
-async fn lock_active(
+/// Locks the list holding `selection_id`, when that selection exists.
+async fn try_lock(
     conn: &mut PgConnection,
     selection_id: Uuid,
     user: &CurrentUser,
-    not_running: ErrorCode,
-) -> AppResult<ListSnapshot> {
-    let list_id = db::selections::list_id_for_owner(&mut *conn, selection_id, user.id)
-        .await?
-        .ok_or_else(AppError::not_found)?;
-    let snapshot = lists::lock(conn, list_id, user).await?;
-    match &snapshot.active_selection {
-        Some(active) if active.selection.id == selection_id => Ok(snapshot),
-        _ => Err(AppError::conflict(not_running)),
+) -> AppResult<Option<ListSnapshot>> {
+    match db::selections::list_id_for_owner(&mut *conn, selection_id, user.id).await? {
+        Some(list_id) => lists::try_lock(conn, list_id, user).await,
+        None => Ok(None),
     }
 }
 
-/// The running selection of a list locked by [`lock_active`].
-fn active(snapshot: &ListSnapshot) -> &SelectionSnapshot {
+/// The selection `selection_id` of a locked list, which must be the one running.
+fn running(
+    snapshot: &ListSnapshot,
+    selection_id: Uuid,
+    not_running: ErrorCode,
+) -> AppResult<&SelectionSnapshot> {
     snapshot
         .active_selection
         .as_ref()
-        .expect("lock_active only returns lists running a selection")
+        .filter(|active| active.selection.id == selection_id)
+        .ok_or_else(|| AppError::conflict(not_running))
 }
 
 async fn reload(
@@ -378,7 +378,7 @@ async fn start_selection(
     State(state): State<AppState>,
     user: CurrentUser,
     Path(path): Path<ListPath>,
-) -> AppResult<(StatusCode, Json<SelectionResponse>)> {
+) -> AppResult<Created<SelectionResponse>> {
     let mut tx = state.pool.begin().await?;
     let snapshot = lists::lock(&mut tx, path.list_id, &user).await?;
     lists::ensure_idle(&snapshot)?;
@@ -401,7 +401,7 @@ async fn start_selection(
     let response = reload(&mut tx, snapshot.list.id, id, &user).await?;
     tx.commit().await?;
     info!(user_id = %user.id, list_id = %snapshot.list.id, selection_id = %id, starter_id = %starter.id, "selection started");
-    Ok((StatusCode::CREATED, Json(response)))
+    Ok(created(format!("/api/v1/selections/{id}"), response))
 }
 
 async fn get_selection(
@@ -424,9 +424,22 @@ async fn cancel_selection(
     Path(path): Path<SelectionPath>,
 ) -> AppResult<StatusCode> {
     let mut tx = state.pool.begin().await?;
-    let snapshot =
-        lock_active(&mut tx, path.selection_id, &user, ErrorCode::VerdictStarted).await?;
-    if !active(&snapshot).verdicts.is_empty() {
+    let already_gone = || {
+        debug!(user_id = %user.id, selection_id = %path.selection_id, "no such selection to cancel");
+        Ok(StatusCode::NO_CONTENT)
+    };
+    let Some(snapshot) = try_lock(&mut tx, path.selection_id, &user).await? else {
+        return already_gone();
+    };
+    // Looked up again under the lock: another request may just have cancelled it.
+    if db::selections::find(&mut *tx, path.selection_id, snapshot.list.id)
+        .await?
+        .is_none()
+    {
+        return already_gone();
+    }
+    let selection = running(&snapshot, path.selection_id, ErrorCode::VerdictStarted)?;
+    if !selection.verdicts.is_empty() {
         return Err(AppError::conflict(ErrorCode::VerdictStarted));
     }
     db::selections::delete(&mut *tx, path.selection_id).await?;
@@ -440,11 +453,12 @@ async fn eliminate(
     user: CurrentUser,
     Path(path): Path<SelectionPath>,
     Json(request): Json<CreateEliminationRequest>,
-) -> AppResult<(StatusCode, Json<SelectionResponse>)> {
+) -> AppResult<Created<SelectionResponse>> {
     let mut tx = state.pool.begin().await?;
-    let snapshot =
-        lock_active(&mut tx, path.selection_id, &user, ErrorCode::NotEliminating).await?;
-    let selection = active(&snapshot);
+    let snapshot = try_lock(&mut tx, path.selection_id, &user)
+        .await?
+        .ok_or_else(AppError::not_found)?;
+    let selection = running(&snapshot, path.selection_id, ErrorCode::NotEliminating)?;
     if selection.phase() != Phase::Eliminating {
         return Err(AppError::conflict(ErrorCode::NotEliminating));
     }
@@ -467,10 +481,11 @@ async fn eliminate(
         .ok_or_else(|| AppError::conflict(ErrorCode::NotEliminating))?;
     let place =
         domain::elimination_place(selection.selection.film_count, selection.eliminations.len());
+    let id = Uuid::new_v4();
     db::selections::create_elimination(
         &mut *tx,
         &NewElimination {
-            id: Uuid::new_v4(),
+            id,
             selection_id: path.selection_id,
             film_id: film.id,
             film_title: &film.title,
@@ -483,7 +498,10 @@ async fn eliminate(
     let response = reload(&mut tx, snapshot.list.id, path.selection_id, &user).await?;
     tx.commit().await?;
     debug!(selection_id = %path.selection_id, film_id = %film.id, participant_id = %participant.id, place, "film eliminated");
-    Ok((StatusCode::CREATED, Json(response)))
+    Ok(created(
+        format!("/api/v1/selections/{}/eliminations/{id}", path.selection_id),
+        response,
+    ))
 }
 
 async fn undo_elimination(
@@ -492,22 +510,24 @@ async fn undo_elimination(
     Path(path): Path<EliminationPath>,
 ) -> AppResult<StatusCode> {
     let mut tx = state.pool.begin().await?;
-    let snapshot =
-        lock_active(&mut tx, path.selection_id, &user, ErrorCode::VerdictStarted).await?;
-    let selection = active(&snapshot);
+    let already_gone = || {
+        debug!(user_id = %user.id, elimination_id = %path.elimination_id, "no such elimination to undo");
+        Ok(StatusCode::NO_CONTENT)
+    };
+    let Some(snapshot) = try_lock(&mut tx, path.selection_id, &user).await? else {
+        return already_gone();
+    };
+    // Read apart from the snapshot, which only holds those of a running selection.
+    let eliminations = db::selections::eliminations_for(&mut *tx, &[path.selection_id]).await?;
+    if !eliminations.iter().any(|row| row.id == path.elimination_id) {
+        return already_gone();
+    }
+    let selection = running(&snapshot, path.selection_id, ErrorCode::VerdictStarted)?;
     if !selection.verdicts.is_empty() {
         return Err(AppError::conflict(ErrorCode::VerdictStarted));
     }
-    match selection.eliminations.first() {
-        Some(latest) if latest.id == path.elimination_id => {}
-        _ if selection
-            .eliminations
-            .iter()
-            .any(|row| row.id == path.elimination_id) =>
-        {
-            return Err(AppError::conflict(ErrorCode::NotLatestElimination));
-        }
-        _ => return Err(AppError::not_found()),
+    if eliminations.first().map(|latest| latest.id) != Some(path.elimination_id) {
+        return Err(AppError::conflict(ErrorCode::NotLatestElimination));
     }
     db::selections::delete_elimination(&mut *tx, path.elimination_id).await?;
     tx.commit().await?;
@@ -520,16 +540,12 @@ async fn judge(
     user: CurrentUser,
     Path(path): Path<SelectionPath>,
     Json(request): Json<CreateVerdictRequest>,
-) -> AppResult<(StatusCode, Json<SelectionResponse>)> {
+) -> AppResult<Created<SelectionResponse>> {
     let mut tx = state.pool.begin().await?;
-    let snapshot = lock_active(
-        &mut tx,
-        path.selection_id,
-        &user,
-        ErrorCode::NotAwaitingVerdict,
-    )
-    .await?;
-    let selection = active(&snapshot);
+    let snapshot = try_lock(&mut tx, path.selection_id, &user)
+        .await?
+        .ok_or_else(AppError::not_found)?;
+    let selection = running(&snapshot, path.selection_id, ErrorCode::NotAwaitingVerdict)?;
     let candidate = selection
         .candidate(&snapshot.films)
         .filter(|candidate| candidate.film_id == request.film_id)
@@ -575,5 +591,8 @@ async fn judge(
         completed,
         "verdict given"
     );
-    Ok((StatusCode::CREATED, Json(response)))
+    Ok(created(
+        format!("/api/v1/selections/{}", path.selection_id),
+        response,
+    ))
 }

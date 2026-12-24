@@ -130,6 +130,12 @@ cuts its access at once. Accepting an invitation bumps `token_version`, which
 revokes every token issued before; that is how a password reset — done by the
 administrator issuing a new invitation — signs the user out everywhere.
 
+Passwords are hashed with Argon2id. A successful sign-in replaces a hash made
+with other parameters than the current ones, so raising the cost reaches
+existing accounts without a password reset. The replacement applies only if the
+stored hash is still the one that was verified, so it never undoes a password
+set in the meantime.
+
 Invitation tokens are random, single-use, expire, and are stored as a SHA-256
 hash; issuing a new invitation revokes the pending one.
 
@@ -168,6 +174,10 @@ deletes its whole history.
   for the length of its transaction, so two taps on two replicas cannot record
   two eliminations for the same turn. A partial unique index enforces at most
   one running selection per list.
+- **A deletion can be retried.** Deleting what is already gone answers `204`,
+  like the first call, so a client that lost the response can send the request
+  again. Something that belongs to another user gets the same answer and is
+  left alone: the response does not reveal that it exists.
 - **A list is frozen during a selection.** Films and participants cannot
   change while a selection runs, since the turn order and the film count of
   the running selection depend on them. Renaming is allowed.
@@ -215,6 +225,8 @@ deletes its whole history.
   leaves no history.
 - Invitation tokens are never stored in clear: only their SHA-256 hash reaches
   the database. JWTs are not stored at all.
+- Request logs name the matched route (`/api/v1/invitations/{token}`), never the
+  URL, whose path can hold an invitation token.
 - Every API route is under `/api`; the route in front of the application does
   no path rewriting.
 - The service worker never caches nor answers a request under `/api`; it

@@ -9,11 +9,14 @@ use axum::{
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use tracing::info;
+use tracing::{debug, info};
 use uuid::Uuid;
 use validator::{Validate, ValidationError};
 
-use super::lists::{self, ListPath};
+use super::{
+    Created, created, describe_created,
+    lists::{self, ListPath},
+};
 use crate::{
     auth::CurrentUser,
     db::{self, participants::ParticipantRow},
@@ -33,7 +36,7 @@ pub fn routes() -> ApiRouter<AppState> {
                     .id("createParticipant")
                     .summary("Add a participant")
                     .description("The participant plays last in turn order.")
-                    .response::<201, Json<ParticipantResponse>>()
+                    .with(describe_created::<ParticipantResponse>)
             }),
         )
         .api_route(
@@ -103,7 +106,7 @@ async fn create_participant(
     user: CurrentUser,
     Path(path): Path<ListPath>,
     Json(request): Json<CreateParticipantRequest>,
-) -> AppResult<(StatusCode, Json<ParticipantResponse>)> {
+) -> AppResult<Created<ParticipantResponse>> {
     request.validate()?;
     let mut tx = state.pool.begin().await?;
     let snapshot = lists::lock(&mut tx, path.list_id, &user).await?;
@@ -117,12 +120,12 @@ async fn create_participant(
     db::participants::create(&mut *tx, id, snapshot.list.id, name).await?;
     tx.commit().await?;
     info!(user_id = %user.id, list_id = %snapshot.list.id, participant_id = %id, "participant added");
-    Ok((
-        StatusCode::CREATED,
-        Json(ParticipantResponse {
+    Ok(created(
+        format!("/api/v1/participants/{id}"),
+        ParticipantResponse {
             id,
             name: name.to_owned(),
-        }),
+        },
     ))
 }
 
@@ -151,19 +154,27 @@ async fn delete_participant(
     user: CurrentUser,
     Path(path): Path<ParticipantPath>,
 ) -> AppResult<StatusCode> {
-    let list_id = db::participants::list_id_for_owner(&state.pool, path.participant_id, user.id)
-        .await?
-        .ok_or_else(AppError::not_found)?;
+    let already_gone = || {
+        debug!(user_id = %user.id, participant_id = %path.participant_id, "no such participant to remove");
+        Ok(StatusCode::NO_CONTENT)
+    };
+    let Some(list_id) =
+        db::participants::list_id_for_owner(&state.pool, path.participant_id, user.id).await?
+    else {
+        return already_gone();
+    };
     let mut tx = state.pool.begin().await?;
-    let snapshot = lists::lock(&mut tx, list_id, &user).await?;
-    lists::ensure_idle(&snapshot)?;
+    let Some(snapshot) = lists::try_lock(&mut tx, list_id, &user).await? else {
+        return already_gone();
+    };
     if !snapshot
         .participants
         .iter()
         .any(|participant| participant.id == path.participant_id)
     {
-        return Err(AppError::not_found());
+        return already_gone();
     }
+    lists::ensure_idle(&snapshot)?;
     let count = snapshot.participants.len() - 1;
     if count == 0 {
         return Err(AppError::conflict(ErrorCode::LastParticipant));

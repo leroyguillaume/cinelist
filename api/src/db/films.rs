@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 use sqlx::{FromRow, PgExecutor};
+use tracing::{debug, instrument};
 use uuid::Uuid;
 
 #[derive(Clone, FromRow)]
@@ -20,40 +21,49 @@ pub struct RunRow {
 }
 
 /// Films of every given list, oldest first.
+#[instrument(level = "debug", skip_all, fields(lists = list_ids.len()), err(level = "debug"))]
 pub async fn for_lists(ex: impl PgExecutor<'_>, list_ids: &[Uuid]) -> sqlx::Result<Vec<FilmRow>> {
-    sqlx::query_as(include_str!("../../queries/films/for_lists.sql"))
+    let rows = sqlx::query_as(include_str!("../../queries/films/for_lists.sql"))
         .bind(list_ids)
         .fetch_all(ex)
-        .await
+        .await?;
+    debug!(count = rows.len(), "films loaded");
+    Ok(rows)
 }
 
+#[instrument(level = "debug", skip_all, fields(%id, %list_id), err(level = "debug"))]
 pub async fn find(
     ex: impl PgExecutor<'_>,
     id: Uuid,
     list_id: Uuid,
 ) -> sqlx::Result<Option<FilmRow>> {
-    sqlx::query_as(include_str!("../../queries/films/find.sql"))
+    let row = sqlx::query_as(include_str!("../../queries/films/find.sql"))
         .bind(id)
         .bind(list_id)
         .fetch_optional(ex)
-        .await
+        .await?;
+    debug!(found = row.is_some(), "film looked up");
+    Ok(row)
 }
 
+#[instrument(level = "debug", skip_all, fields(%id, %list_id), err(level = "debug"))]
 pub async fn create(
     ex: impl PgExecutor<'_>,
     id: Uuid,
     list_id: Uuid,
     title: &str,
 ) -> sqlx::Result<()> {
-    sqlx::query(include_str!("../../queries/films/create.sql"))
+    let result = sqlx::query(include_str!("../../queries/films/create.sql"))
         .bind(id)
         .bind(list_id)
         .bind(title)
         .execute(ex)
         .await?;
+    debug!(rows = result.rows_affected(), "film inserted");
     Ok(())
 }
 
+#[instrument(level = "debug", skip_all, fields(%id, %list_id), err(level = "debug"))]
 pub async fn rename(
     ex: impl PgExecutor<'_>,
     id: Uuid,
@@ -66,36 +76,45 @@ pub async fn rename(
         .bind(title)
         .execute(ex)
         .await?;
+    debug!(rows = result.rows_affected(), "film updated");
     Ok(result.rows_affected() == 1)
 }
 
+#[instrument(level = "debug", skip_all, fields(%id, %list_id), err(level = "debug"))]
 pub async fn delete(ex: impl PgExecutor<'_>, id: Uuid, list_id: Uuid) -> sqlx::Result<()> {
-    sqlx::query(include_str!("../../queries/films/delete.sql"))
+    let result = sqlx::query(include_str!("../../queries/films/delete.sql"))
         .bind(id)
         .bind(list_id)
         .execute(ex)
         .await?;
+    debug!(rows = result.rows_affected(), "film deleted");
     Ok(())
 }
 
 /// The film's latest `limit` eliminations, newest first.
+#[instrument(level = "debug", skip_all, fields(%film_id, limit), err(level = "debug"))]
 pub async fn runs(ex: impl PgExecutor<'_>, film_id: Uuid, limit: i64) -> sqlx::Result<Vec<RunRow>> {
-    sqlx::query_as(include_str!("../../queries/films/runs.sql"))
+    let rows = sqlx::query_as(include_str!("../../queries/films/runs.sql"))
         .bind(film_id)
         .bind(limit)
         .fetch_all(ex)
-        .await
+        .await?;
+    debug!(count = rows.len(), "runs loaded");
+    Ok(rows)
 }
 
 /// List of the film `id`, when `owner_id` owns that list.
+#[instrument(level = "debug", skip_all, fields(%id, %owner_id), err(level = "debug"))]
 pub async fn list_id_for_owner(
     ex: impl PgExecutor<'_>,
     id: Uuid,
     owner_id: Uuid,
 ) -> sqlx::Result<Option<Uuid>> {
-    sqlx::query_scalar(include_str!("../../queries/films/list_id_for_owner.sql"))
+    let row = sqlx::query_scalar(include_str!("../../queries/films/list_id_for_owner.sql"))
         .bind(id)
         .bind(owner_id)
         .fetch_optional(ex)
-        .await
+        .await?;
+    debug!(found = row.is_some(), "list of the film looked up");
+    Ok(row)
 }
