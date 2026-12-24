@@ -58,8 +58,8 @@ task db
 task test:api
 ```
 
-- Unit tests of the game rules live next to them, in
-  [api/src/domain.rs](api/src/domain.rs):
+- Unit tests live next to the code they cover, most of them with the game
+  rules in [api/src/domain.rs](api/src/domain.rs):
 
   ```sh
   task test:api -- --lib

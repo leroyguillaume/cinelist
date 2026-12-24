@@ -8,12 +8,12 @@ use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
-use tracing::info;
+use tracing::{debug, info};
 use uuid::Uuid;
 use validator::{Validate, ValidationError};
 
 use super::{
-    PageQuery, PageResponse,
+    Created, PageQuery, PageResponse, created, describe_created,
     films::FilmResponse,
     not_blank,
     participants::{ParticipantResponse, valid_participant_name},
@@ -38,7 +38,7 @@ pub fn routes() -> ApiRouter<AppState> {
                 op.tag("Lists")
                     .id("createList")
                     .summary("Create a list")
-                    .response::<201, Json<ListResponse>>()
+                    .with(describe_created::<ListResponse>)
             }),
         )
         .api_route(
@@ -179,10 +179,21 @@ pub async fn lock(
     list_id: Uuid,
     user: &CurrentUser,
 ) -> AppResult<ListSnapshot> {
-    let list = db::lists::lock_for_owner(&mut *conn, list_id, user.id)
+    try_lock(conn, list_id, user)
         .await?
-        .ok_or_else(AppError::not_found)?;
-    Ok(view::load_list(conn, list).await?)
+        .ok_or_else(AppError::not_found)
+}
+
+/// Same as [`lock`], for the callers to which a missing list is not an error.
+pub async fn try_lock(
+    conn: &mut PgConnection,
+    list_id: Uuid,
+    user: &CurrentUser,
+) -> AppResult<Option<ListSnapshot>> {
+    match db::lists::lock_for_owner(&mut *conn, list_id, user.id).await? {
+        Some(list) => Ok(Some(view::load_list(conn, list).await?)),
+        None => Ok(None),
+    }
 }
 
 pub fn ensure_idle(snapshot: &ListSnapshot) -> AppResult<()> {
@@ -224,7 +235,7 @@ async fn create_list(
     State(state): State<AppState>,
     user: CurrentUser,
     Json(request): Json<CreateListRequest>,
-) -> AppResult<(StatusCode, Json<ListResponse>)> {
+) -> AppResult<Created<ListResponse>> {
     request.validate()?;
     let id = Uuid::new_v4();
     let mut tx = state.pool.begin().await?;
@@ -238,7 +249,7 @@ async fn create_list(
     let response = load_response(&mut tx, id, &user).await?;
     tx.commit().await?;
     info!(user_id = %user.id, list_id = %id, films = request.films.len(), "list created");
-    Ok((StatusCode::CREATED, Json(response)))
+    Ok(created(format!("/api/v1/lists/{id}"), response))
 }
 
 async fn get_list(
@@ -272,9 +283,10 @@ async fn delete_list(
     user: CurrentUser,
     Path(path): Path<ListPath>,
 ) -> AppResult<StatusCode> {
-    let list = db::lists::find_for_owner(&state.pool, path.list_id, user.id)
-        .await?
-        .ok_or_else(AppError::not_found)?;
+    let Some(list) = db::lists::find_for_owner(&state.pool, path.list_id, user.id).await? else {
+        debug!(user_id = %user.id, list_id = %path.list_id, "no such list to delete");
+        return Ok(StatusCode::NO_CONTENT);
+    };
     db::lists::delete(&state.pool, list.id).await?;
     info!(user_id = %user.id, list_id = %list.id, "list deleted");
     Ok(StatusCode::NO_CONTENT)

@@ -3,12 +3,18 @@ use std::{io::IsTerminal, net::SocketAddr, sync::Arc};
 use anyhow::Context;
 use chrono::Duration;
 use cinelist_api::{AppState, JwtKeys, MIGRATOR, Settings, bootstrap_admin, router};
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 use sqlx::postgres::PgPoolOptions;
 use tracing::info;
 use tracing_subscriber::EnvFilter;
 
 const MIN_JWT_SECRET_LENGTH: usize = 32;
+
+#[derive(Clone, Copy, ValueEnum)]
+enum LogFormat {
+    Text,
+    Json,
+}
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -54,16 +60,25 @@ struct Cli {
     /// Syntax: <https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives>
     #[arg(long, env = "LOG_FILTER", default_value = "info")]
     log_filter: String,
+
+    /// Format of the logs, written to stderr.
+    #[arg(long, env = "LOG_FORMAT", value_enum, default_value_t = LogFormat::Text)]
+    log_format: LogFormat,
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::new(&cli.log_filter))
+    // `EnvFilter::new` would silently drop a directive it cannot parse.
+    let filter = EnvFilter::try_new(&cli.log_filter).context("parsing LOG_FILTER")?;
+    let logs = tracing_subscriber::fmt()
+        .with_env_filter(filter)
         .with_writer(std::io::stderr)
-        .with_ansi(std::io::stderr().is_terminal())
-        .init();
+        .with_ansi(std::io::stderr().is_terminal());
+    match cli.log_format {
+        LogFormat::Text => logs.init(),
+        LogFormat::Json => logs.json().init(),
+    }
 
     // HS256 is only as strong as its key; RFC 7518 §3.2 wants at least 256 bits.
     anyhow::ensure!(
@@ -112,5 +127,24 @@ async fn shutdown_signal() {
     tokio::select! {
         _ = interrupt.recv() => info!("SIGINT received, draining"),
         _ = terminate.recv() => info!("SIGTERM received, draining"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory;
+
+    use super::*;
+
+    #[test]
+    fn logs_text_by_default() {
+        let command = Cli::command();
+
+        let format = command
+            .get_arguments()
+            .find(|argument| argument.get_id() == "log_format")
+            .expect("--log-format");
+
+        assert_eq!(format.get_default_values(), ["text"]);
     }
 }

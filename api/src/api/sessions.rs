@@ -7,12 +7,13 @@ use axum_extra::extract::CookieJar;
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 use uuid::Uuid;
 use validator::Validate;
 
+use super::{Created, created, describe_created};
 use crate::{
-    auth::{self, CurrentUser},
+    auth::{self, CurrentUser, PasswordCheck},
     db::{self, users::UserRow},
     error::{AppError, AppResult, ErrorCode},
     state::AppState,
@@ -30,7 +31,7 @@ pub fn routes() -> ApiRouter<AppState> {
                         "Returns a JWT and sets it as the token cookie as well. Send it back either as \
                          `Authorization: Bearer <token>` or through the cookie.",
                     )
-                    .response::<201, Json<CreatedSessionResponse>>()
+                    .with(describe_created::<CreatedSessionResponse>)
             }),
         )
         .api_route(
@@ -76,7 +77,6 @@ pub struct SessionUserResponse {
     is_admin: bool,
 }
 
-/// A signed-in session and its token.
 #[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreatedSessionResponse {
@@ -106,7 +106,7 @@ async fn create_session(
     State(state): State<AppState>,
     jar: CookieJar,
     Json(request): Json<CreateSessionRequest>,
-) -> AppResult<(StatusCode, CookieJar, Json<CreatedSessionResponse>)> {
+) -> AppResult<(CookieJar, Created<CreatedSessionResponse>)> {
     request.validate()?;
     let credentials = db::users::find_credentials(&state.pool, request.username.trim()).await?;
     let Some((user, hash)) = credentials.and_then(|row| {
@@ -116,9 +116,19 @@ async fn create_session(
         debug!("sign-in with an unknown or inactive username");
         return Err(AppError::unprocessable(ErrorCode::InvalidCredentials));
     };
-    if !auth::verify_password(request.password, hash).await {
+    let PasswordCheck::Accepted { rehashed } =
+        auth::verify_password(request.password, hash.clone()).await
+    else {
         debug!(user_id = %user.id, "sign-in with a wrong password");
         return Err(AppError::unprocessable(ErrorCode::InvalidCredentials));
+    };
+    if let Some(rehashed) = rehashed {
+        // The password is right: failing to upgrade its hash must not refuse the sign-in.
+        if let Err(err) =
+            db::users::replace_password_hash(&state.pool, user.id, &hash, &rehashed).await
+        {
+            warn!(user_id = %user.id, error = %err, "cannot store the new password hash");
+        }
     }
     info!(user_id = %user.id, "user signed in");
     let user = UserRow {
@@ -128,10 +138,12 @@ async fn create_session(
         token_version: user.token_version,
     };
     let (jar, response) = open_session(&state, jar, user)?;
-    Ok((StatusCode::CREATED, jar, Json(response)))
+    Ok((
+        jar,
+        created("/api/v1/sessions/current".to_owned(), response),
+    ))
 }
 
-/// Issues a token for `user` and sets it as the token cookie of `jar`.
 pub fn open_session(
     state: &AppState,
     jar: CookieJar,
@@ -161,7 +173,12 @@ async fn current_session(user: CurrentUser) -> Json<SessionResponse> {
     Json(user.into())
 }
 
-async fn delete_session(user: CurrentUser, jar: CookieJar) -> (StatusCode, CookieJar) {
+async fn delete_session(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    jar: CookieJar,
+) -> (StatusCode, CookieJar) {
     info!(user_id = %user.id, "user signed out");
-    (StatusCode::NO_CONTENT, jar.remove(auth::removal_cookie()))
+    let cookie = auth::removal_cookie(state.settings.cookie_secure);
+    (StatusCode::NO_CONTENT, jar.remove(cookie))
 }

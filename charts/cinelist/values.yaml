@@ -55,8 +55,12 @@ api:
     tag: ~
   # -- Number of API pods.
   replicaCount: 1
-  # -- `tracing` filter directive (e.g. `info`, `cinelist_api=debug`).
-  logFilter: info
+  # Logs of the API, written to stderr.
+  logging:
+    # -- `tracing` filter directive (e.g. `info`, `cinelist_api=debug`).
+    filter: info
+    # -- Format of the logs: `text`, or `json` for a pipeline that parses it.
+    format: text
   # -- Days an issued JWT stays valid.
   tokenTtlDays: 30
   # -- Days an invitation link stays valid.

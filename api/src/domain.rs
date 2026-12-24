@@ -141,7 +141,6 @@ pub struct FilmStatistics {
     pub eliminated_by: Vec<EliminatorCount>,
 }
 
-/// Computes a film's statistics from its runs.
 pub fn film_statistics(runs: &[Run]) -> FilmStatistics {
     let places = runs.iter().map(|run| run.place);
     let same_size = runs

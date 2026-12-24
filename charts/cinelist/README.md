@@ -35,7 +35,8 @@ to the front. How to install it is in the
 | api.jwt.existingSecret.key | string | `"JWT_SECRET"` | Key of that Secret holding the signing secret. |
 | api.jwt.existingSecret.name | string | `nil` | Name of a pre-existing Secret holding the JWT signing secret. Set → takes precedence over `secret`. |
 | api.jwt.secret | string | `nil` | Secret signing the JWTs, at least 32 bytes, stored in a generated Secret. Required unless `existingSecret.name` is set. Changing it signs everyone out. |
-| api.logFilter | string | `"info"` | `tracing` filter directive (e.g. `info`, `cinelist_api=debug`). |
+| api.logging.filter | string | `"info"` | `tracing` filter directive (e.g. `info`, `cinelist_api=debug`). |
+| api.logging.format | string | `"text"` | Format of the logs: `text`, or `json` for a pipeline that parses it. |
 | api.replicaCount | int | `1` | Number of API pods. |
 | api.resources.limits.ephemeral-storage | string | `"64Mi"` | Ephemeral storage limit. |
 | api.resources.limits.memory | string | `"128Mi"` | Memory limit. |

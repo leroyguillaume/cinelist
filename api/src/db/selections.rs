@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 use sqlx::{FromRow, PgExecutor};
+use tracing::{debug, instrument};
 use uuid::Uuid;
 
 #[derive(Clone, FromRow)]
@@ -60,8 +61,9 @@ pub struct NewVerdict<'a> {
     pub outcome: &'static str,
 }
 
+#[instrument(level = "debug", skip_all, fields(id = %selection.id, list_id = %selection.list_id), err(level = "debug"))]
 pub async fn create(ex: impl PgExecutor<'_>, selection: &NewSelection<'_>) -> sqlx::Result<()> {
-    sqlx::query(include_str!("../../queries/selections/create.sql"))
+    let result = sqlx::query(include_str!("../../queries/selections/create.sql"))
         .bind(selection.id)
         .bind(selection.list_id)
         .bind(selection.starter_id)
@@ -69,101 +71,125 @@ pub async fn create(ex: impl PgExecutor<'_>, selection: &NewSelection<'_>) -> sq
         .bind(selection.film_count)
         .execute(ex)
         .await?;
+    debug!(rows = result.rows_affected(), "selection inserted");
     Ok(())
 }
 
+#[instrument(level = "debug", skip_all, fields(%id, %list_id), err(level = "debug"))]
 pub async fn find(
     ex: impl PgExecutor<'_>,
     id: Uuid,
     list_id: Uuid,
 ) -> sqlx::Result<Option<SelectionRow>> {
-    sqlx::query_as(include_str!("../../queries/selections/find.sql"))
+    let row = sqlx::query_as(include_str!("../../queries/selections/find.sql"))
         .bind(id)
         .bind(list_id)
         .fetch_optional(ex)
-        .await
+        .await?;
+    debug!(found = row.is_some(), "selection looked up");
+    Ok(row)
 }
 
+#[instrument(level = "debug", skip_all, fields(lists = list_ids.len()), err(level = "debug"))]
 pub async fn active_for_lists(
     ex: impl PgExecutor<'_>,
     list_ids: &[Uuid],
 ) -> sqlx::Result<Vec<SelectionRow>> {
-    sqlx::query_as(include_str!(
+    let rows = sqlx::query_as(include_str!(
         "../../queries/selections/active_for_lists.sql"
     ))
     .bind(list_ids)
     .fetch_all(ex)
-    .await
+    .await?;
+    debug!(count = rows.len(), "running selections loaded");
+    Ok(rows)
 }
 
 /// The most recent selection of every given list that has one.
+#[instrument(level = "debug", skip_all, fields(lists = list_ids.len()), err(level = "debug"))]
 pub async fn latest_for_lists(
     ex: impl PgExecutor<'_>,
     list_ids: &[Uuid],
 ) -> sqlx::Result<Vec<SelectionRow>> {
-    sqlx::query_as(include_str!(
+    let rows = sqlx::query_as(include_str!(
         "../../queries/selections/latest_for_lists.sql"
     ))
     .bind(list_ids)
     .fetch_all(ex)
-    .await
+    .await?;
+    debug!(count = rows.len(), "latest selections loaded");
+    Ok(rows)
 }
 
+#[instrument(level = "debug", skip_all, fields(%list_id, limit, offset), err(level = "debug"))]
 pub async fn page_for_list(
     ex: impl PgExecutor<'_>,
     list_id: Uuid,
     limit: i64,
     offset: i64,
 ) -> sqlx::Result<Vec<SelectionRow>> {
-    sqlx::query_as(include_str!("../../queries/selections/page_for_list.sql"))
+    let rows = sqlx::query_as(include_str!("../../queries/selections/page_for_list.sql"))
         .bind(list_id)
         .bind(limit)
         .bind(offset)
         .fetch_all(ex)
-        .await
+        .await?;
+    debug!(count = rows.len(), "selections loaded");
+    Ok(rows)
 }
 
+#[instrument(level = "debug", skip_all, fields(%list_id), err(level = "debug"))]
 pub async fn count_for_list(ex: impl PgExecutor<'_>, list_id: Uuid) -> sqlx::Result<i64> {
-    sqlx::query_scalar(include_str!("../../queries/selections/count_for_list.sql"))
+    let count = sqlx::query_scalar(include_str!("../../queries/selections/count_for_list.sql"))
         .bind(list_id)
         .fetch_one(ex)
-        .await
+        .await?;
+    debug!(count, "selections counted");
+    Ok(count)
 }
 
+#[instrument(level = "debug", skip_all, fields(%id), err(level = "debug"))]
 pub async fn complete(ex: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<()> {
-    sqlx::query(include_str!("../../queries/selections/complete.sql"))
+    let result = sqlx::query(include_str!("../../queries/selections/complete.sql"))
         .bind(id)
         .execute(ex)
         .await?;
+    debug!(rows = result.rows_affected(), "selection completed");
     Ok(())
 }
 
+#[instrument(level = "debug", skip_all, fields(%id), err(level = "debug"))]
 pub async fn delete(ex: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<()> {
-    sqlx::query(include_str!("../../queries/selections/delete.sql"))
+    let result = sqlx::query(include_str!("../../queries/selections/delete.sql"))
         .bind(id)
         .execute(ex)
         .await?;
+    debug!(rows = result.rows_affected(), "selection deleted");
     Ok(())
 }
 
 /// Eliminations of every given selection, latest first.
+#[instrument(level = "debug", skip_all, fields(selections = selection_ids.len()), err(level = "debug"))]
 pub async fn eliminations_for(
     ex: impl PgExecutor<'_>,
     selection_ids: &[Uuid],
 ) -> sqlx::Result<Vec<EliminationRow>> {
-    sqlx::query_as(include_str!(
+    let rows = sqlx::query_as(include_str!(
         "../../queries/selections/eliminations_for.sql"
     ))
     .bind(selection_ids)
     .fetch_all(ex)
-    .await
+    .await?;
+    debug!(count = rows.len(), "eliminations loaded");
+    Ok(rows)
 }
 
+#[instrument(level = "debug", skip_all, fields(id = %elimination.id, selection_id = %elimination.selection_id), err(level = "debug"))]
 pub async fn create_elimination(
     ex: impl PgExecutor<'_>,
     elimination: &NewElimination<'_>,
 ) -> sqlx::Result<()> {
-    sqlx::query(include_str!(
+    let result = sqlx::query(include_str!(
         "../../queries/selections/create_elimination.sql"
     ))
     .bind(elimination.id)
@@ -175,32 +201,39 @@ pub async fn create_elimination(
     .bind(elimination.place)
     .execute(ex)
     .await?;
+    debug!(rows = result.rows_affected(), "elimination inserted");
     Ok(())
 }
 
+#[instrument(level = "debug", skip_all, fields(%id), err(level = "debug"))]
 pub async fn delete_elimination(ex: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<()> {
-    sqlx::query(include_str!(
+    let result = sqlx::query(include_str!(
         "../../queries/selections/delete_elimination.sql"
     ))
     .bind(id)
     .execute(ex)
     .await?;
+    debug!(rows = result.rows_affected(), "elimination deleted");
     Ok(())
 }
 
 /// Verdicts of every given selection, best place first.
+#[instrument(level = "debug", skip_all, fields(selections = selection_ids.len()), err(level = "debug"))]
 pub async fn verdicts_for(
     ex: impl PgExecutor<'_>,
     selection_ids: &[Uuid],
 ) -> sqlx::Result<Vec<VerdictRow>> {
-    sqlx::query_as(include_str!("../../queries/selections/verdicts_for.sql"))
+    let rows = sqlx::query_as(include_str!("../../queries/selections/verdicts_for.sql"))
         .bind(selection_ids)
         .fetch_all(ex)
-        .await
+        .await?;
+    debug!(count = rows.len(), "verdicts loaded");
+    Ok(rows)
 }
 
+#[instrument(level = "debug", skip_all, fields(id = %verdict.id, selection_id = %verdict.selection_id), err(level = "debug"))]
 pub async fn create_verdict(ex: impl PgExecutor<'_>, verdict: &NewVerdict<'_>) -> sqlx::Result<()> {
-    sqlx::query(include_str!("../../queries/selections/create_verdict.sql"))
+    let result = sqlx::query(include_str!("../../queries/selections/create_verdict.sql"))
         .bind(verdict.id)
         .bind(verdict.selection_id)
         .bind(verdict.film_id)
@@ -209,20 +242,24 @@ pub async fn create_verdict(ex: impl PgExecutor<'_>, verdict: &NewVerdict<'_>) -
         .bind(verdict.outcome)
         .execute(ex)
         .await?;
+    debug!(rows = result.rows_affected(), "verdict inserted");
     Ok(())
 }
 
 /// List of the selection `id`, when `owner_id` owns that list.
+#[instrument(level = "debug", skip_all, fields(%id, %owner_id), err(level = "debug"))]
 pub async fn list_id_for_owner(
     ex: impl PgExecutor<'_>,
     id: Uuid,
     owner_id: Uuid,
 ) -> sqlx::Result<Option<Uuid>> {
-    sqlx::query_scalar(include_str!(
+    let row = sqlx::query_scalar(include_str!(
         "../../queries/selections/list_id_for_owner.sql"
     ))
     .bind(id)
     .bind(owner_id)
     .fetch_optional(ex)
-    .await
+    .await?;
+    debug!(found = row.is_some(), "list of the selection looked up");
+    Ok(row)
 }

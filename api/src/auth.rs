@@ -3,7 +3,10 @@ use aide::{
     generate::GenContext,
     openapi::{Operation, SecurityRequirement},
 };
-use argon2::{Argon2, PasswordHasher, PasswordVerifier};
+use argon2::{
+    Algorithm as Argon2Algorithm, Argon2, Params, PasswordHash, PasswordHasher, PasswordVerifier,
+    Version,
+};
 use axum::{
     extract::FromRequestParts,
     http::{HeaderMap, header, request::Parts},
@@ -15,7 +18,7 @@ use chrono::{DateTime, Duration, Utc};
 use jsonwebtoken::{Algorithm, Header, Validation};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tracing::debug;
+use tracing::{debug, warn};
 use uuid::Uuid;
 
 use crate::{
@@ -60,14 +63,47 @@ pub async fn hash_password(password: String) -> AppResult<String> {
     .expect("password hashing task panicked")
 }
 
-pub async fn verify_password(password: String, hash: String) -> bool {
+#[derive(PartialEq, Eq)]
+pub enum PasswordCheck {
+    Rejected,
+    Accepted {
+        /// Hash to store instead, when the current one was made with outdated parameters.
+        rehashed: Option<String>,
+    },
+}
+
+pub async fn verify_password(password: String, hash: String) -> PasswordCheck {
     tokio::task::spawn_blocking(move || {
-        Argon2::default()
+        let argon2 = Argon2::default();
+        if argon2
             .verify_password(password.as_bytes(), hash.as_str())
-            .is_ok()
+            .is_err()
+        {
+            return PasswordCheck::Rejected;
+        }
+        if !is_outdated(&hash) {
+            return PasswordCheck::Accepted { rehashed: None };
+        }
+        let rehashed = argon2
+            .hash_password(password.as_bytes())
+            .map(|hash| hash.to_string())
+            .inspect_err(|err| warn!(error = %err, "cannot rehash an outdated password"))
+            .ok();
+        PasswordCheck::Accepted { rehashed }
     })
     .await
     .expect("password verification task panicked")
+}
+
+/// Whether `hash` was made with anything but the parameters new hashes get.
+fn is_outdated(hash: &str) -> bool {
+    let costs = |params: &Params| (params.m_cost(), params.t_cost(), params.p_cost());
+    let Ok(hash) = PasswordHash::new(hash) else {
+        return true;
+    };
+    hash.algorithm != Argon2Algorithm::default().ident()
+        || hash.version != Some(Version::default().into())
+        || !Params::try_from(&hash).is_ok_and(|params| costs(&params) == costs(&Params::DEFAULT))
 }
 
 #[derive(Serialize, Deserialize)]
@@ -104,17 +140,21 @@ pub fn issue_token(
 }
 
 pub fn token_cookie(token: String, ttl: Duration, secure: bool) -> Cookie<'static> {
-    Cookie::build((TOKEN_COOKIE, token))
+    let mut cookie = removal_cookie(secure);
+    cookie.set_value(token);
+    cookie.set_max_age(time::Duration::seconds(ttl.num_seconds()));
+    cookie
+}
+
+/// The token cookie, emptied: the same attributes in both keep `Secure` and
+/// `HttpOnly` on the cookie that signs out.
+pub fn removal_cookie(secure: bool) -> Cookie<'static> {
+    Cookie::build((TOKEN_COOKIE, ""))
         .path("/")
         .http_only(true)
         .secure(secure)
         .same_site(SameSite::Lax)
-        .max_age(time::Duration::seconds(ttl.num_seconds()))
         .build()
-}
-
-pub fn removal_cookie() -> Cookie<'static> {
-    Cookie::build((TOKEN_COOKIE, "")).path("/").build()
 }
 
 /// The `Authorization: Bearer` token, else the token cookie.
@@ -131,7 +171,6 @@ fn presented_token(headers: &HeaderMap) -> Option<String> {
     })
 }
 
-/// The signed-in user.
 pub struct CurrentUser {
     pub id: Uuid,
     pub username: String,
@@ -218,5 +257,53 @@ fn require_token(operation: &mut Operation) {
         let mut requirement = SecurityRequirement::new();
         requirement.insert(scheme.to_owned(), Vec::new());
         operation.security.push(requirement);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PASSWORD: &str = "correct horse";
+
+    fn outdated_hash() -> String {
+        let params = Params::new(Params::MIN_M_COST, 1, 1, None).expect("params");
+        Argon2::from(params)
+            .hash_password(PASSWORD.as_bytes())
+            .expect("hash")
+            .to_string()
+    }
+
+    #[tokio::test]
+    async fn rejects_a_wrong_password_even_when_its_hash_is_outdated() {
+        let hash = outdated_hash();
+
+        let check = verify_password("battery staple".to_owned(), hash).await;
+
+        assert!(check == PasswordCheck::Rejected);
+    }
+
+    #[tokio::test]
+    async fn keeps_a_hash_made_with_the_current_parameters() {
+        let hash = hash_password(PASSWORD.to_owned()).await.expect("hash");
+
+        let check = verify_password(PASSWORD.to_owned(), hash).await;
+
+        assert!(check == PasswordCheck::Accepted { rehashed: None });
+    }
+
+    #[tokio::test]
+    async fn rehashes_an_outdated_hash_with_the_current_parameters() {
+        let hash = outdated_hash();
+
+        let check = verify_password(PASSWORD.to_owned(), hash).await;
+
+        let PasswordCheck::Accepted {
+            rehashed: Some(rehashed),
+        } = check
+        else {
+            panic!("not rehashed");
+        };
+        assert!(!is_outdated(&rehashed));
     }
 }
