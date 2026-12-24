@@ -29,7 +29,7 @@ to the front. How to install it is in the
 | api.extraEnv | list | `[]` | Extra environment variables of the API container. |
 | api.extraVolumeMounts | list | `[]` | Extra volume mounts of the API container. |
 | api.extraVolumes | list | `[]` | Extra volumes of the API pods. |
-| api.image.repository | string | `"leroyguillaume/cinelist-api"` | Image repository. |
+| api.image.repository | string | `"therealm-tech/cinelist-api"` | Image repository. |
 | api.image.tag | string | `nil` | Image tag. Defaults to the chart's `appVersion`. |
 | api.invitationTtlDays | int | `7` | Days an invitation link stays valid. |
 | api.jwt.existingSecret.key | string | `"JWT_SECRET"` | Key of that Secret holding the signing secret. |
@@ -83,7 +83,7 @@ to the front. How to install it is in the
 | web.extraEnv | list | `[]` | Extra environment variables of the web container. |
 | web.extraVolumeMounts | list | `[]` | Extra volume mounts of the web container. |
 | web.extraVolumes | list | `[]` | Extra volumes of the web pods. |
-| web.image.repository | string | `"leroyguillaume/cinelist-web"` | Image repository. |
+| web.image.repository | string | `"therealm-tech/cinelist-web"` | Image repository. |
 | web.image.tag | string | `nil` | Image tag. Defaults to the chart's `appVersion`. |
 | web.replicaCount | int | `1` | Number of web pods. |
 | web.resources.limits.ephemeral-storage | string | `"64Mi"` | Ephemeral storage limit. |
