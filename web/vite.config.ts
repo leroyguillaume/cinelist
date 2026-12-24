@@ -67,5 +67,10 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**"],
+      reporter: ["text", ["text", { file: "summary.txt" }], "html"],
+    },
   },
 });

@@ -56,6 +56,31 @@ tasks:
     cmds:
       - npm --prefix web test -- {{.CLI_ARGS}}
 
+  coverage:
+    desc: Run the API and web tests and measure their coverage
+    cmds:
+      - task: coverage:api
+      - task: coverage:web
+
+  coverage:api:
+    desc: Run the API tests and measure their line and region coverage
+    cmds:
+      - cargo llvm-cov --workspace --all-targets --locked {{.CLI_ARGS}}
+      - cargo llvm-cov report --html
+
+  coverage:web:
+    desc: Run the web tests and measure their coverage
+    deps:
+      - setup:web
+    cmds:
+      - npm --prefix web test -- --coverage {{.CLI_ARGS}}
+
+  coverage:summary:
+    desc: Print the summary of the last coverage run
+    cmds:
+      - cargo llvm-cov report
+      - cat web/coverage/summary.txt
+
   build:
     desc: Build the API and the web front for production
     cmds:
