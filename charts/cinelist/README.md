@@ -21,7 +21,7 @@ to the front. How to install it is in the
 | api.caCerts.existing.kind | string | `"ConfigMap"` | Kind of the resource: `ConfigMap` or `Secret`. |
 | api.caCerts.existing.name | string | `nil` | Name of the resource. Set → mounts from it instead of generating a Secret from `inline`. |
 | api.caCerts.inline | string | `nil` | Inline PEM bundle. Stored in a Secret and mounted. Ignored when `existing.name` is set. |
-| api.cookieSecure | bool | `true` | Mark the session cookie `Secure`. Disable only when the site is served over plain HTTP. |
+| api.cookieInsecure | bool | `false` | Drop the `Secure` attribute of the session cookie. Enable only when the site is served over plain HTTP. |
 | api.database.existingSecret.key | string | `"DATABASE_URL"` | Key of that Secret holding the connection string. |
 | api.database.existingSecret.name | string | `nil` | Name of a pre-existing Secret holding the connection string. Set → takes precedence over `url`. |
 | api.database.maxConnections | int | `10` | Largest number of pooled database connections per pod. |

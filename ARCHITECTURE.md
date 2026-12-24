@@ -121,7 +121,9 @@ Signing in, or accepting an invitation, issues a JWT signed with `JWT_SECRET`
 (HS256) and valid for `TOKEN_TTL_DAYS`. The API returns it in the response
 body and also sets it as an `HttpOnly`, `SameSite=Lax` cookie: the web front
 relies on the cookie and never handles the token, while other clients send it
-as `Authorization: Bearer`. The header wins when a request carries both.
+as `Authorization: Bearer`. The header wins when a request carries both. The
+cookie is `Secure` unless `COOKIE_INSECURE` is set, for a site served over plain
+HTTP.
 
 The token carries the user's id and `token_version`. Every authenticated
 request loads the user and rejects the token when the user is gone or the

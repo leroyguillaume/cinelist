@@ -76,7 +76,7 @@ The API is configured through environment variables (or the matching
 | `DATABASE_MAX_CONNECTIONS` | no | `10` | Size of the database connection pool |
 | `TOKEN_TTL_DAYS` | no | `30` | Days an issued JWT stays valid |
 | `INVITATION_TTL_DAYS` | no | `7` | Days an invitation link stays valid |
-| `COOKIE_SECURE` | no | `true` | Mark the token cookie `Secure`; set `false` only to serve plain HTTP |
+| `COOKIE_INSECURE` | no | `false` | Drop the `Secure` attribute of the token cookie; set `true` only to serve plain HTTP |
 | `LOG_FILTER` | no | `info` | `tracing` filter directive, e.g. `cinelist_api=debug`; an invalid one stops the API at start |
 | `LOG_FORMAT` | no | `text` | Format of the logs, written to stderr: `text` or `json` |
 | `PGSSLMODE`, `PGSSLROOTCERT` | no | — | Standard Postgres TLS settings, honoured by the database driver |
