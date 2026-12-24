@@ -128,6 +128,34 @@ The application ships as two images, `ghcr.io/therealm-tech/cinelist-api` and
 you point it at an existing one. Its values are documented in
 [charts/cinelist/README.md](charts/cinelist/README.md).
 
+Each image and the chart carry a signed attestation that this repository's
+workflows built them. Check the version you are about to deploy with the
+[GitHub CLI](https://cli.github.com); `cinelist-web` is checked the same way:
+
+```sh
+gh attestation verify oci://ghcr.io/therealm-tech/cinelist-api:<version> --repo therealm-tech/cinelist
+```
+
+```sh
+gh attestation verify oci://ghcr.io/therealm-tech/charts/cinelist:<version> --repo therealm-tech/cinelist
+```
+
+Each [release](https://github.com/therealm-tech/cinelist/releases) also holds
+the attestation of both images as a file, to check them without GitHub's
+attestation API:
+
+```sh
+gh release download v<version> --repo therealm-tech/cinelist --pattern '*.sigstore.json'
+```
+
+```sh
+gh attestation verify oci://ghcr.io/therealm-tech/cinelist-api:<version> --bundle cinelist-<version>.sigstore.json --repo therealm-tech/cinelist
+```
+
+Beside it, `cinelist-api-<version>.cdx.json` and
+`cinelist-web-<version>.cdx.json` list the dependencies of each image
+(CycloneDX).
+
 Create the administrator's password and the JWT signing secret, then install
 the chart; this example routes traffic with an HTTPRoute attached to an
 existing Gateway:
