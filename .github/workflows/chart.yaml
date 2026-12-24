@@ -22,8 +22,13 @@ jobs:
     steps:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: set up Helm
-        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e  # v5.1.0
+        with:
+          persist-credentials: false
+      - name: install the tools
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28  # v5.7.0
+        with:
+          install_args: helm
+          cache: false
       - name: derive the version from the tag
         id: version
         env:

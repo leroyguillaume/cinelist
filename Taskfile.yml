@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: '3'
+
+set:
+  - errexit
+  - nounset
+  - pipefail
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  setup:
+    desc: Install the web dependencies and the git hooks
+    cmds:
+      - task: setup:web
+      - pre-commit install
+
+  setup:web:
+    desc: Install the web dependencies from the lockfile
+    sources:
+      - web/package.json
+      - web/package-lock.json
+    generates:
+      - web/node_modules/.package-lock.json
+    cmds:
+      - npm ci --prefix web
+
+  db:
+    desc: Start the development database and wait until it is ready
+    cmds:
+      - docker compose up -d --wait
+
+  lint:
+    desc: Run every pre-commit hook on the whole repository
+    cmds:
+      - pre-commit run --all-files
+
+  test:
+    desc: Run the API and web test suites
+    cmds:
+      - task: test:api
+      - task: test:web
+
+  test:api:
+    desc: Run the API tests, against the development database
+    cmds:
+      - cargo test --workspace --locked {{.CLI_ARGS}}
+
+  test:web:
+    desc: Run the web tests
+    deps:
+      - setup:web
+    cmds:
+      - npm --prefix web test -- {{.CLI_ARGS}}
+
+  build:
+    desc: Build the API and the web front for production
+    cmds:
+      - task: build:api
+      - task: build:web
+
+  build:api:
+    desc: Build the API in release mode
+    cmds:
+      - cargo build --release --locked --package cinelist-api
+
+  build:web:
+    desc: Build the web front into web/dist
+    deps:
+      - setup:web
+    cmds:
+      - npm --prefix web run build
+
+  run:api:
+    desc: Start the API on http://localhost:8080
+    cmds:
+      - cargo run --locked --package cinelist-api -- {{.CLI_ARGS}}
+
+  run:web:
+    desc: Start the web front on http://localhost:5173, forwarding /api to the API
+    deps:
+      - setup:web
+    cmds:
+      - npm --prefix web run dev

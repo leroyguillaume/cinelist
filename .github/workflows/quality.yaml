@@ -14,9 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  HADOLINT_VERSION: 2.15.1
-  HELM_DOCS_VERSION: 1.14.2
-  ACTIONLINT_VERSION: 1.7.12
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   pre-commit:
@@ -24,40 +22,20 @@ jobs:
     steps:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: set up the Rust toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30  # v2.0.1
-      - name: set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
-          node-version: 26
-      - name: install the web dependencies
-        run: npm ci --prefix web
-      - name: set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+          persist-credentials: false
+      - name: install the tools
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28  # v5.7.0
         with:
-          python-version: "3.13"
-      - name: set up Helm
-        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e  # v5.1.0
-      - name: set up Trivy
-        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567  # v0.3.1
+          cache: false
+      - name: restore the Rust build cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
         with:
-          version: v0.75.0
-          cache: true
-      - name: install hadolint, helm-docs and actionlint
-        run: |
-          mkdir -p "$HOME/.local/bin"
-          curl -fsSL -o "$HOME/.local/bin/hadolint" \
-            "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
-          chmod +x "$HOME/.local/bin/hadolint"
-          curl -fsSL "https://github.com/norwoodj/helm-docs/releases/download/v${HELM_DOCS_VERSION}/helm-docs_${HELM_DOCS_VERSION}_Linux_x86_64.tar.gz" \
-            | tar -xz -C "$HOME/.local/bin" helm-docs
-          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
-            | tar -xz -C "$HOME/.local/bin" actionlint
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: install pre-commit
-        run: pip install pre-commit==4.6.2
+          cache-on-failure: true
+      - name: install the project dependencies
+        run: task setup
       - name: run pre-commit
-        run: pre-commit run --all-files --show-diff-on-failure
+        run: task lint
 
   test-api:
     runs-on: ubuntu-24.04
@@ -80,26 +58,33 @@ jobs:
     steps:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: set up the Rust toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30  # v2.0.1
+        with:
+          persist-credentials: false
+      - name: install the tools
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28  # v5.7.0
+        with:
+          install_args: rust task
+          cache: false
+      - name: restore the Rust build cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          cache-on-failure: true
       - name: run the Rust tests
-        run: cargo test --workspace --locked
+        run: task test:api
 
   test-web:
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: web
     steps:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
-          node-version: 26
-      - name: install the dependencies
-        run: npm ci
+          persist-credentials: false
+      - name: install the tools
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28  # v5.7.0
+        with:
+          install_args: node task
+          cache: false
       - name: run the web tests
-        run: npm test
+        run: task test:web
       - name: build the web front
-        run: npm run build
+        run: task build:web
