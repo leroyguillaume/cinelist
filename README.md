@@ -1,5 +1,7 @@
 # CineList
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/therealm-tech/cinelist/badge)](https://scorecard.dev/viewer/?uri=github.com/therealm-tech/cinelist)
+
 A small web app to keep film lists with friends and pick tonight's film by
 eliminating the others, one turn each, until a single one is left.
 

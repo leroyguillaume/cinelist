@@ -1,9 +1,11 @@
 # Contributing
 
-Changes come in as pull requests on
-<https://github.com/leroyguillaume/cinelist>. The short version: install the
-tools below, run `pre-commit install`, keep `pre-commit run --all-files` and
-the test suites green.
+Bug reports and feature requests go to the
+[issue tracker](https://github.com/therealm-tech/cinelist/issues); a
+vulnerability is reported privately, as [SECURITY.md](SECURITY.md) describes.
+Changes come in as pull requests. The short version: install the tools below,
+run `pre-commit install`, keep `pre-commit run --all-files` and the test
+suites green.
 
 ## Development setup
 
@@ -145,11 +147,14 @@ satisfy carries its reason.
 | [quality](.github/workflows/quality.yaml) | every pull request, `main` | pre-commit on all files; Rust tests against a Postgres service; web tests and build | `pre-commit run --all-files`, the test commands above, `npm --prefix web run build` |
 | [build](.github/workflows/build.yaml) | pull requests and `main` touching `api/`, `web/` or the Cargo manifests; manual; called by `release` | builds both images for amd64 and arm64 on native runners, scans them with Trivy and reports to code scanning, pushes them only when asked, from a tag or `main` | `docker build -f api/Dockerfile .`, `docker build -f web/Dockerfile .` |
 | [security](.github/workflows/security.yaml) | every pull request, `main`, nightly | Trivy scan of the repository and of the latest published images, reported to code scanning | `trivy fs .` |
+| [scorecard](.github/workflows/scorecard.yaml) | `main`, weekly, a change to the branch rules | OpenSSF Scorecard, which grades the repository's supply-chain practices; reported to code scanning and published for the README badge | — |
 | [release](.github/workflows/release.yaml) | tag `v*` | checks the tag matches the committed versions, publishes both images; for a stable tag, tags them `latest` and creates the GitHub release, with notes since the previous stable tag | — |
 | [chart](.github/workflows/chart.yaml) | tag `chart-*`, manual | checks the tag matches `Chart.yaml` and, for a stable tag, the `helm install` command of the README; publishes the chart to GHCR | `helm package charts/cinelist` |
 
 `quality` and `security` must be green to merge; `build` only runs when its
-inputs change, so it is not a required check. Fixable high and critical
+inputs change, so it is not a required check. CodeQL also analyses every pull
+request, through GitHub's default setup rather than a workflow file; it is not
+required either, but its alerts are fixed like any other finding. Fixable high and critical
 vulnerabilities fail `build` and `security`; the rest is reported without
 blocking. The publishing jobs use only the workflow's own `GITHUB_TOKEN`,
 with `packages: write` to push to GHCR.
@@ -173,7 +178,8 @@ reviewed and merged by hand.
 
 Releases are cut with [scripts/release.sh](scripts/release.sh), from an
 up-to-date `main` with a clean tree. It writes the version, commits, tags, and
-asks before pushing; the pushed tag is what publishes.
+asks before pushing; the pushed tag is what publishes. It pushes straight to
+`main`, which the branch ruleset only lets repository admins do.
 
 The application — both images — is tagged `vX.Y.Z`:
 
