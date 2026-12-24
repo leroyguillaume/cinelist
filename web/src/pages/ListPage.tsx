@@ -104,6 +104,9 @@ function FilmRow({ list, film, index }: { list: List; film: Film; index: number 
                 className="menu-item menu-danger"
                 onClick={() => {
                   menu.current?.removeAttribute("open");
+                  // The dialog gives the focus back to whatever had it on opening, and this
+                  // button is hidden along with its menu.
+                  menu.current?.querySelector("summary")?.focus();
                   setConfirming(true);
                 }}
               >

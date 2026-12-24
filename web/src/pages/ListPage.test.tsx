@@ -85,4 +85,12 @@ describe("ListPage", () => {
     expect(fetchMock).not.toHaveBeenCalledWith(...removal);
     expect(dialog).not.toBeInTheDocument();
   });
+
+  it("gives the focus back to the film's menu when the removal is cancelled", async () => {
+    const { dialog } = await askToRemoveHeat();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
+
+    expect(screen.getByLabelText("Options")).toHaveFocus();
+  });
 });
