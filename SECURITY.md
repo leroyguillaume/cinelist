@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report it privately, through
-[GitHub's vulnerability reporting form](https://github.com/therealm-tech/cinelist/security/advisories/new).
+[GitHub's vulnerability reporting form](https://github.com/leroyguillaume/cinelist/security/advisories/new).
 Only the maintainers and you can see the report. Never describe a
 vulnerability in a public issue, pull request or discussion.
 

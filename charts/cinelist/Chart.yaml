@@ -6,9 +6,9 @@ version: 0.2.1
 appVersion: "0.2.1"
 annotations:
   artifacthub.io/license: Apache-2.0
-home: https://github.com/therealm-tech/cinelist
+home: https://github.com/leroyguillaume/cinelist
 sources:
-  - https://github.com/therealm-tech/cinelist
+  - https://github.com/leroyguillaume/cinelist
 maintainers:
   - name: Guillaume Leroy
     email: pro.guillaume.leroy@gmail.com

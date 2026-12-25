@@ -67,7 +67,7 @@ api:
   # -- Image of the component.
   image:
     # -- Image repository.
-    repository: therealm-tech/cinelist-api
+    repository: leroyguillaume/cinelist-api
   # -- Logs of the API, written to stderr.
   logging:
     # -- `tracing` filter directive (e.g. `info`, `cinelist_api=debug`).
@@ -149,7 +149,7 @@ web:
   # -- Image of the component.
   image:
     # -- Image repository.
-    repository: therealm-tech/cinelist-web
+    repository: leroyguillaume/cinelist-web
   # -- Resources of the web container.
   resources:
     # -- Resources reserved for the container.

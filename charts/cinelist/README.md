@@ -33,8 +33,8 @@ to the front. How to install it is in the
 | api.database.existingSecret.name | string | `nil` | Name of a pre-existing Secret holding the connection string. Set → takes precedence over `url`. |
 | api.database.maxConnections | int | `10` | Largest number of pooled database connections per pod. |
 | api.database.url | string | `nil` | Postgres connection string, stored in a generated Secret. Ignored when `postgres.enabled` is true or `existingSecret.name` is set. |
-| api.image | object | `{"repository":"therealm-tech/cinelist-api"}` | Image of the component. |
-| api.image.repository | string | `"therealm-tech/cinelist-api"` | Image repository. |
+| api.image | object | `{"repository":"leroyguillaume/cinelist-api"}` | Image of the component. |
+| api.image.repository | string | `"leroyguillaume/cinelist-api"` | Image repository. |
 | api.invitationTtlDays | int | `7` | Days an invitation link stays valid. |
 | api.jwt | object | `{"existingSecret":{"key":"JWT_SECRET","name":null},"secret":null}` | Signing of the session tokens. |
 | api.jwt.existingSecret | object | `{"key":"JWT_SECRET","name":null}` | Pre-existing Secret to read the JWT signing secret from, instead of generating one. |
@@ -112,8 +112,8 @@ to the front. How to install it is in the
 | postgres.storage.size | string | `"1Gi"` | Size of each instance's volume. |
 | postgres.storage.storageClass | string | `nil` | Storage class of the volumes. Defaults to the cluster's. |
 | web | object | the keys below | The web front: static files served on `/`. |
-| web.image | object | `{"repository":"therealm-tech/cinelist-web"}` | Image of the component. |
-| web.image.repository | string | `"therealm-tech/cinelist-web"` | Image repository. |
+| web.image | object | `{"repository":"leroyguillaume/cinelist-web"}` | Image of the component. |
+| web.image.repository | string | `"leroyguillaume/cinelist-web"` | Image repository. |
 | web.resources | object | `{"limits":{"ephemeral-storage":"64Mi","memory":"64Mi"},"requests":{"cpu":"10m","ephemeral-storage":"16Mi","memory":"16Mi"}}` | Resources of the web container. |
 | web.resources.limits | object | `{"ephemeral-storage":"64Mi","memory":"64Mi"}` | Most the container can use. CPU is left unlimited on purpose: a limit throttles it. |
 | web.resources.limits.ephemeral-storage | string | `"64Mi"` | Ephemeral storage limit. |
