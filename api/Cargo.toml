@@ -11,31 +11,31 @@ publish = false
 workspace = true
 
 [dependencies]
-aide = { version = "0.16.0-alpha.4", features = ["axum", "axum-extra-cookie", "axum-json", "axum-query", "macros"] }
-anyhow = "1.0.104"
-argon2 = "0.6.0"
-axum = { version = "0.8.9", features = ["macros"] }
-axum-extra = { version = "0.12.6", features = ["cookie"] }
-base64 = "0.23.1"
-chrono = { version = "0.4.45", default-features = false, features = ["clock", "serde", "std"] }
-clap = { version = "4.6.7", features = ["derive", "env"] }
-indexmap = "2.14.2"
-jsonwebtoken = { version = "11.1.0", default-features = false, features = ["rust_crypto"] }
-rand = "0.10.3"
-schemars = { version = "1.2.3", features = ["chrono04", "uuid1"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-sha2 = "0.11.0"
-sqlx = { version = "0.9.0", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "macros", "migrate"] }
-thiserror = "2.0.21"
-time = "0.3.55"
-tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "signal", "net"] }
-tower-http = { version = "0.7.1", features = ["trace"] }
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-uuid = { version = "1.26.1", features = ["v4", "serde"] }
-validator = { version = "0.21.0", features = ["derive"] }
+aide = { version = "=0.16.0-alpha.4", features = ["axum", "axum-extra-cookie", "axum-json", "axum-query", "macros"] }
+anyhow = "=1.0.104"
+argon2 = "=0.6.0"
+axum = { version = "=0.8.9", features = ["macros"] }
+axum-extra = { version = "=0.12.6", features = ["cookie"] }
+base64 = "=0.23.1"
+chrono = { version = "=0.4.45", default-features = false, features = ["clock", "serde", "std"] }
+clap = { version = "=4.6.7", features = ["derive", "env"] }
+indexmap = "=2.14.2"
+jsonwebtoken = { version = "=11.1.0", default-features = false, features = ["rust_crypto"] }
+rand = "=0.10.3"
+schemars = { version = "=1.2.3", features = ["chrono04", "uuid1"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+sha2 = "=0.11.1"
+sqlx = { version = "=0.9.0", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "macros", "migrate"] }
+thiserror = "=2.0.21"
+time = "=0.3.55"
+tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "signal", "net"] }
+tower-http = { version = "=0.7.1", features = ["trace"] }
+tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
+uuid = { version = "=1.29.2", features = ["v4", "serde"] }
+validator = { version = "=0.21.0", features = ["derive"] }
 
 [dev-dependencies]
-http-body-util = "0.1.5"
-tower = { version = "0.5.3", features = ["util"] }
+http-body-util = "=0.1.5"
+tower = { version = "=0.5.3", features = ["util"] }
