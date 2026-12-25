@@ -1,7 +1,7 @@
 # Contributing
 
 Bug reports and feature requests go to the
-[issue tracker](https://github.com/therealm-tech/cinelist/issues); a
+[issue tracker](https://github.com/leroyguillaume/cinelist/issues); a
 vulnerability is reported privately, as [SECURITY.md](SECURITY.md) describes.
 Changes come in as pull requests. The short version: install the tools below,
 keep `task lint` and `task test` green.

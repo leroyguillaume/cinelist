@@ -1,6 +1,6 @@
 # CineList
 
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/therealm-tech/cinelist/badge)](https://scorecard.dev/viewer/?uri=github.com/therealm-tech/cinelist)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/leroyguillaume/cinelist/badge)](https://scorecard.dev/viewer/?uri=github.com/leroyguillaume/cinelist)
 
 A small web app to keep film lists with friends and pick tonight's film by
 eliminating the others, one turn each, until a single one is left.
@@ -42,7 +42,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and the reasoning behind i
 ### Installation
 
 ```sh
-git clone https://github.com/therealm-tech/cinelist.git
+git clone https://github.com/leroyguillaume/cinelist.git
 ```
 
 ```sh
@@ -121,9 +121,9 @@ a JWT, also set as a cookie; clients other than the browser send it as
 
 ### Deployment
 
-The application ships as two images, `ghcr.io/therealm-tech/cinelist-api` and
-`ghcr.io/therealm-tech/cinelist-web`, and a Helm chart published to
-`oci://ghcr.io/therealm-tech/charts/cinelist`. The chart needs the
+The application ships as two images, `ghcr.io/leroyguillaume/cinelist-api` and
+`ghcr.io/leroyguillaume/cinelist-web`, and a Helm chart published to
+`oci://ghcr.io/leroyguillaume/charts/cinelist`. The chart needs the
 [CloudNativePG](https://cloudnative-pg.io) operator for its database, unless
 you point it at an existing one. Its values are documented in
 [charts/cinelist/README.md](charts/cinelist/README.md).
@@ -133,23 +133,23 @@ workflows built them. Check the version you are about to deploy with the
 [GitHub CLI](https://cli.github.com); `cinelist-web` is checked the same way:
 
 ```sh
-gh attestation verify oci://ghcr.io/therealm-tech/cinelist-api:<version> --repo therealm-tech/cinelist
+gh attestation verify oci://ghcr.io/leroyguillaume/cinelist-api:<version> --repo leroyguillaume/cinelist
 ```
 
 ```sh
-gh attestation verify oci://ghcr.io/therealm-tech/charts/cinelist:<version> --repo therealm-tech/cinelist
+gh attestation verify oci://ghcr.io/leroyguillaume/charts/cinelist:<version> --repo leroyguillaume/cinelist
 ```
 
-Each [release](https://github.com/therealm-tech/cinelist/releases) also holds
+Each [release](https://github.com/leroyguillaume/cinelist/releases) also holds
 the attestation of both images as a file, to check them without GitHub's
 attestation API:
 
 ```sh
-gh release download v<version> --repo therealm-tech/cinelist --pattern '*.sigstore.json'
+gh release download v<version> --repo leroyguillaume/cinelist --pattern '*.sigstore.json'
 ```
 
 ```sh
-gh attestation verify oci://ghcr.io/therealm-tech/cinelist-api:<version> --bundle cinelist-<version>.sigstore.json --repo therealm-tech/cinelist
+gh attestation verify oci://ghcr.io/leroyguillaume/cinelist-api:<version> --bundle cinelist-<version>.sigstore.json --repo leroyguillaume/cinelist
 ```
 
 Beside it, `cinelist-api-<version>.cdx.json` and
@@ -173,7 +173,7 @@ kubectl --namespace cinelist create secret generic cinelist-jwt --from-literal=J
 ```
 
 ```sh
-helm install cinelist oci://ghcr.io/therealm-tech/charts/cinelist --version 0.2.1 --namespace cinelist --set global.host=<hostname> --set api.admin.existingSecret.name=cinelist-admin --set api.jwt.existingSecret.name=cinelist-jwt --set httpRoute.enabled=true --set httpRoute.gateway.name=<gateway> --set httpRoute.gateway.namespace=<gateway-namespace>
+helm install cinelist oci://ghcr.io/leroyguillaume/charts/cinelist --version 0.2.1 --namespace cinelist --set global.host=<hostname> --set api.admin.existingSecret.name=cinelist-admin --set api.jwt.existingSecret.name=cinelist-jwt --set httpRoute.enabled=true --set httpRoute.gateway.name=<gateway> --set httpRoute.gateway.namespace=<gateway-namespace>
 ```
 
 ## Contributing

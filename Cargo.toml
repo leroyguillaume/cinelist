@@ -8,7 +8,7 @@ members = [
 [workspace.package]
 edition = "2024"
 license = "Apache-2.0"
-repository = "https://github.com/therealm-tech/cinelist"
+repository = "https://github.com/leroyguillaume/cinelist"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
